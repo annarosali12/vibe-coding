@@ -1,0 +1,2444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gourmet Sidewalk Whiskers — Cat Treat Clicker</title>
+  <!--
+    ============================================================================
+    PROJECT: Gourmet Sidewalk Whiskers (v1.1 - sidewalk walking & scrolling block)
+    STYLE & INSPIRATION: Styled after "Sidewalk Whiskers" / "Street Whiskers"
+    LIBRARIES USED: None! 100% pure browser-native HTML5 Canvas, Web Audio API
+                    (optional gentle synth purrs/meows/chimes), Web Storage API
+                    (safe localStorage auto-save + up to 8 hours offline earnings),
+                    and semantic HTML/CSS.
+    PRIVACY: Zero network requests. Everything runs in the browser only.
+    ============================================================================
+  -->
+  <style>
+    /* ==========================================================================
+       CSS VARIABLES & THEME TOKENS
+       Cozy twilight neighborhood palette matching Sidewalk Whiskers with high
+       contrast for readability and accessibility across all screens.
+       ========================================================================== */
+    :root {
+      --bg-app: #1f1b24;
+      --bg-panel: #2b2533;
+      --bg-card: rgba(255, 255, 255, 0.055);
+      --bg-card-hover: rgba(255, 255, 255, 0.095);
+      --text-primary: #fdf8f2;
+      --text-secondary: #d7cec7;
+      --accent-warm: #f59e0b;
+      --accent-warm-light: #fbbf24;
+      --accent-coral: #fb7185;
+      --accent-coral-light: #fda4af;
+      --accent-mint: #34d399;
+      --accent-sky: #38bdf8;
+      --border-subtle: rgba(255, 255, 255, 0.14);
+      --shadow-lg: 0 16px 36px rgba(0, 0, 0, 0.45);
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-pill: 999px;
+      --focus-ring: 0 0 0 3px #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      width: 100%;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.45;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* High-visibility keyboard focus ring */
+    :focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    /* Screen-reader-only live region utility */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* ==========================================================================
+       MAIN RESPONSIVE APP SHELL
+       ========================================================================== */
+    .app-shell {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    /* ==========================================================================
+       TOP HUD HEADER (Title, Big Treat Counter, Treats/Sec, Sound & Start Over)
+       ========================================================================== */
+    .hud-header {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 0.75rem 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .brand-title {
+      font-size: clamp(1.1rem, 2.2vw, 1.4rem);
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      color: var(--accent-warm);
+    }
+
+    .brand-subtitle {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      display: block;
+    }
+
+    .hud-stats {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem 0.85rem;
+    }
+
+    .stat-pill {
+      background: rgba(255, 255, 255, 0.065);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      padding: 0.4rem 0.9rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    .stat-value {
+      color: #fff;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-treats {
+      color: var(--accent-warm-light);
+      font-size: 1.05rem;
+    }
+
+    .stat-tps {
+      color: var(--accent-mint);
+    }
+
+    .stat-hearts {
+      color: var(--accent-coral-light);
+    }
+
+    .hud-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    /* ==========================================================================
+       TWO-COLUMN WORKSPACE (Left: Street Stage + Big Craft Button; Right: Shops)
+       ========================================================================== */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1.18fr 0.92fr;
+      gap: 0.85rem;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .workspace-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .left-column {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    /* ==========================================================================
+       CITY STREET CANVAS STAGE
+       ========================================================================== */
+    .stage-wrapper {
+      position: relative;
+      width: 100%;
+      height: clamp(290px, 44dvh, 430px);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      border: 2px solid var(--border-subtle);
+      box-shadow: var(--shadow-lg);
+      background: #87b5d6;
+      user-select: none;
+    }
+
+    canvas#streetCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .stage-banner {
+      position: absolute;
+      top: 0.65rem;
+      left: 0.65rem;
+      right: 0.65rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.4rem;
+      pointer-events: none;
+    }
+
+    .stage-pill {
+      background: rgba(24, 20, 30, 0.82);
+      backdrop-filter: blur(6px);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      padding: 0.3rem 0.8rem;
+      font-size: 0.82rem;
+    }
+
+    /* ==========================================================================
+       SIDEWALK WALKING CONTROLS BAR (Walk Left / Walk Right + Hint)
+       ========================================================================== */
+    .walk-controls-bar {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 0.55rem 0.85rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+    }
+
+    .walk-btn-group {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .btn-walk {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: var(--radius-md);
+      padding: 0.55rem 1rem;
+      min-height: 44px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.11);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.32);
+      transition: background-color 0.14s ease, transform 0.08s ease;
+    }
+
+    .btn-walk:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .btn-walk:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.32);
+    }
+
+    .kbd-badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.1rem 0.38rem;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.28);
+      color: var(--text-secondary);
+    }
+
+    .walk-tip-text {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    @media (max-width: 600px) {
+      .walk-controls-bar {
+        justify-content: center;
+      }
+      .walk-btn-group {
+        width: 100%;
+      }
+      .btn-walk {
+        flex: 1 1 0;
+        justify-content: center;
+      }
+      .kbd-badge {
+        display: none;
+      }
+    }
+
+    /* ==========================================================================
+       BIG PRIMARY CRAFT CARD + TREAT PANTRY BREAKDOWN
+       ========================================================================== */
+    .craft-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .craft-button-anchor {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .btn-craft-big {
+      width: 100%;
+      min-height: 68px;
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      border-radius: var(--radius-lg);
+      padding: 0.95rem 1.25rem;
+      background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+      color: #1c1204;
+      font-size: clamp(1.08rem, 2.3vw, 1.32rem);
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.15rem;
+      box-shadow: 0 6px 0 #92400e, 0 12px 24px rgba(245, 158, 11, 0.28);
+      transition: transform 0.07s ease, filter 0.15s ease;
+    }
+
+    .btn-craft-big:hover {
+      filter: brightness(1.05);
+    }
+
+    .btn-craft-big:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 #92400e, 0 6px 14px rgba(245, 158, 11, 0.24);
+    }
+
+    .btn-craft-sub {
+      font-size: 0.82rem;
+      font-weight: 700;
+      opacity: 0.86;
+    }
+
+    /* Floating "+1" indicator spawned when clicking the big button (hidden if reduced motion) */
+    .floating-plus-one {
+      position: absolute;
+      pointer-events: none;
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: #fef08a;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+      animation: floatUpPlusOne 0.85s ease-out forwards;
+      z-index: 10;
+    }
+
+    @keyframes floatUpPlusOne {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(0.95);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -48px) scale(1.18);
+      }
+    }
+
+    .last-crafted-bar {
+      text-align: center;
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+      min-height: 1.4em;
+    }
+
+    .last-crafted-bar strong {
+      color: var(--accent-warm-light);
+    }
+
+    /* Pantry Grid showing counts of Tuna, Cheese, Chicken, Kobe Beef */
+    .pantry-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.55rem;
+    }
+
+    @media (max-width: 520px) {
+      .pantry-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .pantry-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 0.6rem 0.55rem;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.2rem;
+    }
+
+    .pantry-icon {
+      font-size: 1.4rem;
+    }
+
+    .pantry-name {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .pantry-count {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==========================================================================
+       RIGHT COLUMN: SHOP OF FIVE HELPERS & GOURMET TREAT STOCK SHOP
+       ========================================================================== */
+    .right-column {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .shop-section {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+    }
+
+    .shop-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 0.5rem;
+    }
+
+    .shop-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--accent-warm-light);
+    }
+
+    .shop-caption {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .shop-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .shop-item-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 0.65rem 0.8rem;
+      color: var(--text-primary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+    }
+
+    .shop-item-btn:hover:not(:disabled) {
+      background: var(--bg-card-hover);
+      border-color: rgba(251, 191, 36, 0.45);
+    }
+
+    .shop-item-btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .shop-item-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .shop-item-left {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      min-width: 0;
+    }
+
+    .shop-item-emoji {
+      font-size: 1.55rem;
+      flex-shrink: 0;
+    }
+
+    .shop-item-info {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+      min-width: 0;
+    }
+
+    .shop-item-name {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .shop-item-desc {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .shop-item-right {
+      text-align: right;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.15rem;
+    }
+
+    .shop-item-cost {
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--accent-warm-light);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .shop-item-owned {
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 0.1rem 0.5rem;
+      border-radius: var(--radius-pill);
+      background: rgba(52, 211, 153, 0.16);
+      color: var(--accent-mint);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==========================================================================
+       UTILITY BUTTONS & WELCOME BACK OVERLAY
+       ========================================================================== */
+    .btn-util {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 0.5rem 0.85rem;
+      min-height: 40px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-util:hover {
+      background: rgba(255, 255, 255, 0.17);
+    }
+
+    .btn-reset {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(248, 113, 113, 0.42);
+      color: #fecaca;
+    }
+
+    .btn-reset.is-confirming {
+      background: #dc2626;
+      border-color: #fca5a5;
+      color: #fff;
+    }
+
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 12, 20, 0.82);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 50;
+    }
+
+    .overlay-backdrop[hidden] {
+      display: none;
+    }
+
+    .overlay-card {
+      background: var(--bg-panel);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: var(--radius-lg);
+      padding: clamp(1.25rem, 3vw, 2rem);
+      max-width: 460px;
+      width: 100%;
+      text-align: center;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .overlay-title {
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: var(--accent-warm-light);
+    }
+
+    .overlay-highlight {
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      border-radius: var(--radius-md);
+      padding: 0.85rem;
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: none;
+      border-radius: var(--radius-md);
+      padding: 0.8rem 1.4rem;
+      min-height: 46px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      background: linear-gradient(180deg, #34d399, #10b981);
+      color: #052218;
+    }
+
+    /* Disable animations when user prefers reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      .btn-craft-big,
+      .shop-item-btn,
+      .btn-util,
+      .btn-walk {
+        transition: none;
+      }
+      .btn-craft-big:active,
+      .shop-item-btn:active,
+      .btn-walk:active {
+        transform: none;
+      }
+      .floating-plus-one {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell" aria-label="Gourmet Sidewalk Whiskers Cat Treat Clicker">
+    <!-- ========================================================================
+         TOP HUD: Total Treats, Treats Per Second, Happy Hearts, Save & Reset
+         ======================================================================== -->
+    <header class="hud-header">
+      <div class="brand-group">
+        <span aria-hidden="true" style="font-size: 1.65rem;">🐈‍⬛</span>
+        <div>
+          <h1 class="brand-title">Gourmet Sidewalk Whiskers</h1>
+          <span class="brand-subtitle">Craft artisanal treats &amp; delight picky neighborhood cats</span>
+        </div>
+      </div>
+
+      <div class="hud-stats" role="region" aria-label="Treat Production Statistics">
+        <div class="stat-pill" title="Total gourmet treats in your pantry">
+          <span aria-hidden="true">🍽️</span>
+          <span>Treats:</span>
+          <span id="totalTreatsDisplay" class="stat-value stat-treats">0</span>
+        </div>
+
+        <div class="stat-pill" title="Gourmet treats crafted automatically every second by your helpers">
+          <span aria-hidden="true">⚡</span>
+          <span>Per Second:</span>
+          <span id="treatsPerSecDisplay" class="stat-value stat-tps">0</span>
+        </div>
+
+        <div class="stat-pill" title="Neighborhood cats delighted with their favorite treat">
+          <span aria-hidden="true">❤️</span>
+          <span>Happy Cats:</span>
+          <span id="happyCatsDisplay" class="stat-value stat-hearts">0</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button type="button" id="soundToggleBtn" class="btn-util" aria-pressed="true" aria-label="Toggle sound effects">
+          🔊 Sound On
+        </button>
+        <button type="button" id="startOverBtn" class="btn-util btn-reset" aria-label="Start over and reset all progress">
+          🔄 Start Over
+        </button>
+      </div>
+    </header>
+
+    <!-- Screen-reader live region for polite announcements -->
+    <div id="srStatus" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- ========================================================================
+         MAIN TWO-COLUMN WORKSPACE
+         ======================================================================== -->
+    <div class="workspace-grid">
+      <!-- LEFT COLUMN: Animated City Street + Big Craft Button + Treat Pantry -->
+      <section class="left-column" aria-label="Sidewalk Kitchen and Street">
+        <div class="stage-wrapper">
+          <canvas
+            id="streetCanvas"
+            role="img"
+            aria-label="Animated city sidewalk with buildings, parked cars, a chef person walking along the block, and neighborhood cats walking up to sample gourmet treats."
+          ></canvas>
+
+          <div class="stage-banner">
+            <span id="catStatusPill" class="stage-pill">
+              🐾 Stroll the sidewalk—cats walk up to taste your treats!
+            </span>
+            <span id="saveIndicatorPill" class="stage-pill">
+              💾 Auto-saved
+            </span>
+          </div>
+        </div>
+
+        <!-- Sidewalk Walking Controls Bar -->
+        <div class="walk-controls-bar" role="group" aria-label="Sidewalk Walking Controls">
+          <div class="walk-btn-group">
+            <button type="button" id="walkLeftBtn" class="btn-walk" aria-label="Walk Left along sidewalk">
+              ◀ Walk Left <span class="kbd-badge">← / A</span>
+            </button>
+            <button type="button" id="walkRightBtn" class="btn-walk" aria-label="Walk Right along sidewalk">
+              Walk Right ▶ <span class="kbd-badge">→ / D</span>
+            </button>
+          </div>
+          <span class="walk-tip-text">
+            Tip: Hold arrows, press <strong>A / D</strong>, or tap the sidewalk to stroll!
+          </span>
+        </div>
+
+        <div class="craft-panel">
+          <div id="craftButtonAnchor" class="craft-button-anchor">
+            <button
+              type="button"
+              id="craftTreatBtn"
+              class="btn-craft-big"
+              aria-label="Make Gourmet Cat Treat (Shortcut: Space or Enter)"
+            >
+              <span>👨‍🍳 Make Gourmet Cat Treat</span>
+              <span class="btn-craft-sub">Crafts 1 random treat: Tuna, Cheese, Chicken, or Kobe Beef</span>
+            </button>
+          </div>
+
+          <div id="lastCraftedBar" class="last-crafted-bar" aria-live="polite">
+            Click the big button to whip up a gourmet treat for approaching cats!
+          </div>
+
+          <!-- Individual Treat Counts (Tuna, Cheese, Chicken, Kobe Beef) -->
+          <div class="pantry-grid" role="region" aria-label="Gourmet Treat Pantry">
+            <div class="pantry-card" title="Tuna treats ready to serve">
+              <span class="pantry-icon" aria-hidden="true">🐟</span>
+              <span class="pantry-name">Tuna</span>
+              <span id="count-tuna" class="pantry-count">0</span>
+            </div>
+            <div class="pantry-card" title="Aged cheese treats ready to serve">
+              <span class="pantry-icon" aria-hidden="true">🧀</span>
+              <span class="pantry-name">Cheese</span>
+              <span id="count-cheese" class="pantry-count">0</span>
+            </div>
+            <div class="pantry-card" title="Roast chicken treats ready to serve">
+              <span class="pantry-icon" aria-hidden="true">🍗</span>
+              <span class="pantry-name">Chicken</span>
+              <span id="count-chicken" class="pantry-count">0</span>
+            </div>
+            <div class="pantry-card" title="Prime Kobe beef treats ready to serve">
+              <span class="pantry-icon" aria-hidden="true">🥩</span>
+              <span class="pantry-name">Kobe Beef</span>
+              <span id="count-kobe" class="pantry-count">0</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: Shop of 5 Helpers + Gourmet Treat Pantry Shop -->
+      <aside class="right-column" aria-label="Gourmet Shops">
+        <!-- SHOP 1: FIVE HELPERS (Auto-craft treats every second) -->
+        <section class="shop-section" aria-labelledby="helpersShopHeading">
+          <div class="shop-header">
+            <h2 id="helpersShopHeading" class="shop-title">🐾 Kitchen Helpers</h2>
+            <span class="shop-caption">Make treats automatically every second</span>
+          </div>
+          <div id="helpersShopList" class="shop-list"></div>
+        </section>
+
+        <!-- SHOP 2: FOUR GOURMET TREATS (Cheap to Expensive: Tuna -> Cheese -> Chicken -> Kobe Beef) -->
+        <section class="shop-section" aria-labelledby="treatsShopHeading">
+          <div class="shop-header">
+            <h2 id="treatsShopHeading" class="shop-title">🍽️ Gourmet Treat Market</h2>
+            <span class="shop-caption">Stock specific treats for picky cats</span>
+          </div>
+          <div id="treatsShopList" class="shop-list"></div>
+        </section>
+      </aside>
+    </div>
+
+    <!-- ========================================================================
+         WELCOME BACK OFFLINE EARNINGS MODAL
+         ======================================================================== -->
+    <div id="welcomeBackOverlay" class="overlay-backdrop" role="dialog" aria-modal="true" aria-labelledby="welcomeBackTitle" hidden>
+      <div class="overlay-card">
+        <div style="font-size: 2.5rem;" aria-hidden="true">🌙🐈🍲</div>
+        <h2 id="welcomeBackTitle" class="overlay-title">Welcome Back to Maple Ave!</h2>
+        <p id="welcomeBackTimeText" style="color: var(--text-secondary);">
+          Your kitchen helpers kept cooking while you were away.
+        </p>
+        <div id="welcomeBackEarnedBox" class="overlay-highlight">
+          +0 Gourmet Treats Earned
+        </div>
+        <button type="button" id="closeWelcomeBackBtn" class="btn-primary">
+          Collect Treats &amp; Continue
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // v1.1 - sidewalk walking & scrolling block
+    "use strict";
+
+    /**
+     * ============================================================================
+     * TEACHER / DESIGNER EDITABLE GAME DATA & SETTINGS
+     * All treat definitions, helper definitions, prices, scaling rates, cat coats,
+     * walking speeds, and offline-earning caps are stored right here at the top
+     * of the script so they can be tuned or customized in one place.
+     * ============================================================================
+     */
+    const GAME_CONFIG = {
+      storageKey: "gourmet_sidewalk_whiskers_save_v1", // Key used in browser localStorage
+      autoSaveIntervalSeconds: 4,                     // Save automatically every 4 seconds
+      maxOfflineSeconds: 8 * 60 * 60,                 // Cap offline earnings at 8 hours (28,800s)
+      startOverConfirmTimeoutMs: 4500,                // Time window for second "Start Over" click
+      worldWidth: 1800,                               // Extended horizontal width of Maple Avenue
+      playerWalkSpeed: 225,                           // Chef walking speed in pixels per second
+      playerFeedReach: 64,                            // Horizontal distance where cats stop to eat
+      maxSidewalkCats: 5                              // Maximum cats visiting the sidewalk at once
+    };
+
+    // The 4 Gourmet Cat Treats ordered from cheap to expensive:
+    // Tuna -> Cheese -> Chicken -> Kobe Beef
+    const GOURMET_TREATS = [
+      {
+        id: "tuna",
+        name: "Tuna",
+        label: "Tuna Fish",
+        emoji: "🐟",
+        baseCost: 12,
+        costGrowth: 1.18,
+        batchAmount: 3,
+        heartBonus: 5,
+        description: "Fresh ocean tuna bite (+3 Tuna stock & +5 heart bonus)"
+      },
+      {
+        id: "cheese",
+        name: "Cheese",
+        label: "Piece of Cheese",
+        emoji: "🧀",
+        baseCost: 65,
+        costGrowth: 1.20,
+        batchAmount: 4,
+        heartBonus: 25,
+        description: "Aged cheddar wedge (+4 Cheese stock & +25 heart bonus)"
+      },
+      {
+        id: "chicken",
+        name: "Chicken",
+        label: "Chicken Leg",
+        emoji: "🍗",
+        baseCost: 320,
+        costGrowth: 1.22,
+        batchAmount: 5,
+        heartBonus: 120,
+        description: "Roasted drumstick (+5 Chicken stock & +120 heart bonus)"
+      },
+      {
+        id: "kobe",
+        name: "Kobe Beef",
+        label: "Kobe Beef Steak",
+        emoji: "🥩",
+        baseCost: 1500,
+        costGrowth: 1.25,
+        batchAmount: 6,
+        heartBonus: 600,
+        description: "Marbled A5 Wagyu steak (+6 Kobe Beef stock & +600 heart bonus)"
+      }
+    ];
+
+    // The Shop of Five Helpers ordered from cheap to expensive.
+    // Each helper crafts gourmet treats automatically every second and scales
+    // in price each time you hire another one.
+    const HELPER_ROSTER = [
+      {
+        id: "alley_sous_chef",
+        name: "Alley Sous-Chef",
+        emoji: "🐱",
+        baseCost: 15,
+        costGrowth: 1.16,
+        treatsPerSec: 0.5,
+        specialtyTreatId: "tuna",
+        description: "Flips savory tuna morsels on a tiny sidewalk griddle"
+      },
+      {
+        id: "fromage_tabby",
+        name: "Fromage Tabby",
+        emoji: "🐈",
+        baseCost: 110,
+        costGrowth: 1.17,
+        treatsPerSec: 3,
+        specialtyTreatId: "cheese",
+        description: "Carves gourmet aged cheddar cubes with whisker precision"
+      },
+      {
+        id: "rotisserie_calico",
+        name: "Rotisserie Calico",
+        emoji: "🐈‍⬛",
+        baseCost: 750,
+        costGrowth: 1.18,
+        treatsPerSec: 16,
+        specialtyTreatId: "chicken",
+        description: "Bastes golden roast chicken legs to purr-fection"
+      },
+      {
+        id: "wagyu_whiskers",
+        name: "Wagyu Whiskers",
+        emoji: "🦁",
+        baseCost: 4800,
+        costGrowth: 1.19,
+        treatsPerSec: 85,
+        specialtyTreatId: "kobe",
+        description: "Sears prime Kobe beef steaks with culinary flair"
+      },
+      {
+        id: "michelin_mew",
+        name: "Chef Michelin Mew",
+        emoji: "👨‍🍳",
+        baseCost: 28000,
+        costGrowth: 1.21,
+        treatsPerSec: 420,
+        specialtyTreatId: "random",
+        description: "Runs a 5-star sidewalk tasting kitchen across all flavors"
+      }
+    ];
+
+    // Cat coat color palettes for the animated neighborhood visitors
+    const CAT_COATS = [
+      { name: "Tuxedo", body: "#1e1e24", stripe: "#111115", belly: "#f8fafc", eye: "#fde047", nose: "#fda4af" },
+      { name: "Tabby", body: "#a17a58", stripe: "#5c4028", belly: "#d6bea6", eye: "#86efac", nose: "#fb7185" },
+      { name: "Misty Grey", body: "#8e96a0", stripe: "#646c75", belly: "#cbd5e1", eye: "#38bdf8", nose: "#fda4af" },
+      { name: "Ginger", body: "#ea7c28", stripe: "#b84d0b", belly: "#fed7aa", eye: "#bef264", nose: "#fb7185" }
+    ];
+
+    /**
+     * ============================================================================
+     * READABLE BIG NUMBER FORMATTER
+     * Formats numbers cleanly in plain words for large values (e.g., "1,250",
+     * "5 million", "2.45 billion", "18.3 trillion") so counts are always easy
+     * to read at a glance.
+     * ============================================================================
+     */
+    const NUMBER_SUFFIXES = [
+      { value: 1e33, name: "decillion" },
+      { value: 1e30, name: "nonillion" },
+      { value: 1e27, name: "octillion" },
+      { value: 1e24, name: "septillion" },
+      { value: 1e21, name: "sextillion" },
+      { value: 1e18, name: "quintillion" },
+      { value: 1e15, name: "quadrillion" },
+      { value: 1e12, name: "trillion" },
+      { value: 1e9,  name: "billion" },
+      { value: 1e6,  name: "million" }
+    ];
+
+    function formatReadableNumber(num, allowDecimalsForSmall = false) {
+      if (!Number.isFinite(num) || num < 0) return "0";
+
+      if (num < 1e6) {
+        if (allowDecimalsForSmall && num > 0 && num < 100 && num % 1 !== 0) {
+          return num.toLocaleString("en-US", {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1
+          });
+        }
+        return Math.floor(num).toLocaleString("en-US");
+      }
+
+      for (const tier of NUMBER_SUFFIXES) {
+        if (num >= tier.value) {
+          const scaled = num / tier.value;
+          // Show up to 2 decimal places, trimming trailing ".00" (so 5,000,000 -> "5 million")
+          const formatted = scaled
+            .toFixed(scaled >= 100 ? 1 : 2)
+            .replace(/\.00$/, "")
+            .replace(/(\.\d)0$/, "$1");
+          return `${formatted} ${tier.name}`;
+        }
+      }
+
+      return Math.floor(num).toLocaleString("en-US");
+    }
+
+    function formatDurationAway(totalSeconds) {
+      const secs = Math.max(1, Math.floor(totalSeconds));
+      const hours = Math.floor(secs / 3600);
+      const minutes = Math.floor((secs % 3600) / 60);
+      const remSeconds = secs % 60;
+
+      const parts = [];
+      if (hours > 0) parts.push(`${hours} hour${hours === 1 ? "" : "s"}`);
+      if (minutes > 0) parts.push(`${minutes} minute${minutes === 1 ? "" : "s"}`);
+      if (hours === 0 && remSeconds > 0) {
+        parts.push(`${remSeconds} second${remSeconds === 1 ? "" : "s"}`);
+      }
+      return parts.join(", ");
+    }
+
+    /**
+     * ============================================================================
+     * REDUCED MOTION DETECTION & GENTLE WEB AUDIO SYNTHESIZER
+     * ============================================================================
+     */
+    const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let prefersReducedMotion = reducedMotionQuery.matches;
+    reducedMotionQuery.addEventListener("change", (event) => {
+      prefersReducedMotion = event.matches;
+    });
+
+    const SoundFX = {
+      enabled: true,
+      ctx: null,
+
+      ensureContext() {
+        if (!this.enabled) return null;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      },
+
+      playCraftPop() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(480, now);
+        osc.frequency.exponentialRampToValueAtTime(720, now + 0.09);
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.11);
+      },
+
+      playHappyHeart() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [523.25, 659.25, 783.99].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.06);
+          gain.gain.linearRampToValueAtTime(0.045, now + idx * 0.06 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.28);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.06);
+          osc.stop(now + idx * 0.06 + 0.3);
+        });
+      },
+
+      playPickyMeow() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(460, now);
+        osc.frequency.exponentialRampToValueAtTime(310, now + 0.28);
+        gain.gain.setValueAtTime(0.045, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.32);
+      }
+    };
+
+    /**
+     * ============================================================================
+     * GAME STATE & PERSISTENT LOCAL STORAGE MANAGEMENT
+     * ============================================================================
+     */
+    function createDefaultState() {
+      return {
+        totalTreats: 0,
+        happyCatsCount: 0,
+        treatCounts: {
+          tuna: 0,
+          cheese: 0,
+          chicken: 0,
+          kobe: 0
+        },
+        treatPurchases: {
+          tuna: 0,
+          cheese: 0,
+          chicken: 0,
+          kobe: 0
+        },
+        helperCounts: {
+          alley_sous_chef: 0,
+          fromage_tabby: 0,
+          rotisserie_calico: 0,
+          wagyu_whiskers: 0,
+          michelin_mew: 0
+        },
+        // Queue of picky cats that walked away and will return later still craving
+        // their specific preferred treat!
+        returningPickyCats: [],
+        soundEnabled: true,
+        lastSavedTimestamp: Date.now()
+      };
+    }
+
+    let state = createDefaultState();
+
+    // Runtime visual & animation state for the city street scene
+    const sceneState = {
+      playerX: GAME_CONFIG.worldWidth * 0.5,
+      playerFacing: 1,       // 1 = facing right, -1 = facing left
+      playerWalkCycle: 0,    // Leg/arm stride phase while walking
+      playerIsMoving: false,
+      targetWalkX: null,     // Destination X when clicking/tapping on the sidewalk
+      cameraX: 0,            // Smooth horizontal camera scroll position
+      playerAction: "idle",  // "idle" | "feeding"
+      playerActionTimer: 0,
+      cats: [],
+      spawnTimer: 1.0,
+      floatingPopups: [],
+      autoSaveTimer: 0,
+      helperFractionalBuffer: 0,
+      startOverArmed: false,
+      startOverTimerId: null
+    };
+
+    // Tracks directional inputs from keyboard arrows, A/D, and on-screen Walk buttons
+    const walkInput = {
+      left: false,
+      right: false
+    };
+
+    let nextCatId = 1;
+
+    /**
+     * Save the entire game state to localStorage safely.
+     */
+    function saveGameToStorage() {
+      state.lastSavedTimestamp = Date.now();
+      try {
+        window.localStorage.setItem(GAME_CONFIG.storageKey, JSON.stringify(state));
+        const savePill = document.getElementById("saveIndicatorPill");
+        if (savePill) {
+          savePill.textContent = "💾 Saved";
+        }
+      } catch (_err) {
+        // Ignore storage errors if private mode or iframe restrictions block localStorage
+      }
+    }
+
+    /**
+     * Load saved game from localStorage and calculate offline earnings up to 8 hours.
+     */
+    function loadGameFromStorage() {
+      try {
+        const raw = window.localStorage.getItem(GAME_CONFIG.storageKey);
+        if (!raw) return null;
+
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return null;
+
+        const fresh = createDefaultState();
+        fresh.totalTreats = Math.max(0, Number(parsed.totalTreats) || 0);
+        fresh.happyCatsCount = Math.max(0, Number(parsed.happyCatsCount) || 0);
+        fresh.soundEnabled = parsed.soundEnabled !== false;
+        fresh.lastSavedTimestamp = Number(parsed.lastSavedTimestamp) || Date.now();
+
+        for (const t of GOURMET_TREATS) {
+          fresh.treatCounts[t.id] = Math.max(0, Number(parsed.treatCounts?.[t.id]) || 0);
+          fresh.treatPurchases[t.id] = Math.max(0, Number(parsed.treatPurchases?.[t.id]) || 0);
+        }
+
+        for (const h of HELPER_ROSTER) {
+          fresh.helperCounts[h.id] = Math.max(0, Number(parsed.helperCounts?.[h.id]) || 0);
+        }
+
+        if (Array.isArray(parsed.returningPickyCats)) {
+          fresh.returningPickyCats = parsed.returningPickyCats
+            .filter((item) => item && typeof item.preferredTreatId === "string")
+            .slice(0, 8);
+        }
+
+        return fresh;
+      } catch (_err) {
+        return null;
+      }
+    }
+
+    /**
+     * ============================================================================
+     * ECONOMY CALCULATIONS (Treats Per Second & Dynamic Shop Costs)
+     * ============================================================================
+     */
+    function getTreatsPerSecond() {
+      let totalTps = 0;
+      for (const helper of HELPER_ROSTER) {
+        const owned = state.helperCounts[helper.id] || 0;
+        totalTps += owned * helper.treatsPerSec;
+      }
+      return totalTps;
+    }
+
+    function getHelperCurrentCost(helper) {
+      const owned = state.helperCounts[helper.id] || 0;
+      return Math.floor(helper.baseCost * Math.pow(helper.costGrowth, owned));
+    }
+
+    function getTreatShopCurrentCost(treat) {
+      const bought = state.treatPurchases[treat.id] || 0;
+      return Math.floor(treat.baseCost * Math.pow(treat.costGrowth, bought));
+    }
+
+    /**
+     * ============================================================================
+     * DOM REFERENCES & SHOP UI BUILDERS
+     * ============================================================================
+     */
+    const ui = {
+      totalTreatsDisplay: document.getElementById("totalTreatsDisplay"),
+      treatsPerSecDisplay: document.getElementById("treatsPerSecDisplay"),
+      happyCatsDisplay: document.getElementById("happyCatsDisplay"),
+      catStatusPill: document.getElementById("catStatusPill"),
+      craftTreatBtn: document.getElementById("craftTreatBtn"),
+      craftButtonAnchor: document.getElementById("craftButtonAnchor"),
+      lastCraftedBar: document.getElementById("lastCraftedBar"),
+      walkLeftBtn: document.getElementById("walkLeftBtn"),
+      walkRightBtn: document.getElementById("walkRightBtn"),
+      helpersShopList: document.getElementById("helpersShopList"),
+      treatsShopList: document.getElementById("treatsShopList"),
+      soundToggleBtn: document.getElementById("soundToggleBtn"),
+      startOverBtn: document.getElementById("startOverBtn"),
+      srStatus: document.getElementById("srStatus"),
+      welcomeBackOverlay: document.getElementById("welcomeBackOverlay"),
+      welcomeBackTimeText: document.getElementById("welcomeBackTimeText"),
+      welcomeBackEarnedBox: document.getElementById("welcomeBackEarnedBox"),
+      closeWelcomeBackBtn: document.getElementById("closeWelcomeBackBtn")
+    };
+
+    let lastSrTime = 0;
+    function announceSR(text) {
+      const now = performance.now();
+      if (now - lastSrTime < 800) return;
+      lastSrTime = now;
+      ui.srStatus.textContent = text;
+    }
+
+    // Build the 5 Helper buttons and 4 Gourmet Treat buttons once, then update values
+    const helperButtonEls = {};
+    const treatButtonEls = {};
+
+    function buildShopButtons() {
+      ui.helpersShopList.innerHTML = "";
+      for (const helper of HELPER_ROSTER) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "shop-item-btn";
+        btn.setAttribute("aria-label", `Hire ${helper.name}`);
+        btn.innerHTML = `
+          <span class="shop-item-left">
+            <span class="shop-item-emoji" aria-hidden="true">${helper.emoji}</span>
+            <span class="shop-item-info">
+              <span class="shop-item-name">${helper.name}</span>
+              <span class="shop-item-desc">${helper.description} (+${formatReadableNumber(helper.treatsPerSec, true)}/sec)</span>
+            </span>
+          </span>
+          <span class="shop-item-right">
+            <span class="shop-item-cost" data-role="cost">0 treats</span>
+            <span class="shop-item-owned" data-role="owned">Owned: 0</span>
+          </span>
+        `;
+        btn.addEventListener("click", () => buyHelper(helper.id));
+        ui.helpersShopList.appendChild(btn);
+        helperButtonEls[helper.id] = btn;
+      }
+
+      ui.treatsShopList.innerHTML = "";
+      for (const treat of GOURMET_TREATS) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "shop-item-btn";
+        btn.setAttribute("aria-label", `Buy ${treat.name} gourmet treat batch`);
+        btn.innerHTML = `
+          <span class="shop-item-left">
+            <span class="shop-item-emoji" aria-hidden="true">${treat.emoji}</span>
+            <span class="shop-item-info">
+              <span class="shop-item-name">${treat.name}</span>
+              <span class="shop-item-desc">${treat.description}</span>
+            </span>
+          </span>
+          <span class="shop-item-right">
+            <span class="shop-item-cost" data-role="cost">0 treats</span>
+            <span class="shop-item-owned" data-role="owned">In Pantry: 0</span>
+          </span>
+        `;
+        btn.addEventListener("click", () => buyTreatBatch(treat.id));
+        ui.treatsShopList.appendChild(btn);
+        treatButtonEls[treat.id] = btn;
+      }
+    }
+
+    function updateAllDisplays() {
+      const tps = getTreatsPerSecond();
+      ui.totalTreatsDisplay.textContent = formatReadableNumber(state.totalTreats);
+      ui.treatsPerSecDisplay.textContent = `${formatReadableNumber(tps, true)} / sec`;
+      ui.happyCatsDisplay.textContent = formatReadableNumber(state.happyCatsCount);
+
+      for (const treat of GOURMET_TREATS) {
+        const countEl = document.getElementById(`count-${treat.id}`);
+        if (countEl) {
+          countEl.textContent = formatReadableNumber(state.treatCounts[treat.id]);
+        }
+
+        const btn = treatButtonEls[treat.id];
+        if (btn) {
+          const cost = getTreatShopCurrentCost(treat);
+          btn.disabled = state.totalTreats < cost;
+          btn.querySelector('[data-role="cost"]').textContent = `${formatReadableNumber(cost)} treats`;
+          btn.querySelector('[data-role="owned"]').textContent = `In Pantry: ${formatReadableNumber(state.treatCounts[treat.id])}`;
+        }
+      }
+
+      for (const helper of HELPER_ROSTER) {
+        const btn = helperButtonEls[helper.id];
+        if (btn) {
+          const cost = getHelperCurrentCost(helper);
+          const owned = state.helperCounts[helper.id] || 0;
+          btn.disabled = state.totalTreats < cost;
+          btn.querySelector('[data-role="cost"]').textContent = `${formatReadableNumber(cost)} treats`;
+          btn.querySelector('[data-role="owned"]').textContent = `Owned: ${formatReadableNumber(owned)}`;
+        }
+      }
+    }
+
+    /**
+     * ============================================================================
+     * PLAYER INTERACTIONS: CRAFT TREAT, BUY HELPER, BUY TREAT BATCH, START OVER
+     * ============================================================================
+     */
+    function spawnFloatingPlusOne() {
+      // Respect user's reduced-motion preference: do not show floating "+1" if requested
+      if (prefersReducedMotion) return;
+
+      const el = document.createElement("span");
+      el.className = "floating-plus-one";
+      el.textContent = "+1";
+      el.setAttribute("aria-hidden", "true");
+
+      // Slight horizontal offset around center of the big button
+      const offsetPercent = 42 + Math.random() * 16;
+      el.style.left = `${offsetPercent}%`;
+      el.style.top = "6px";
+
+      ui.craftButtonAnchor.appendChild(el);
+      el.addEventListener("animationend", () => {
+        el.remove();
+      });
+    }
+
+    function handleCraftRandomTreat() {
+      SoundFX.ensureContext();
+      SoundFX.playCraftPop();
+
+      // Choose one of the four gourmet cat treats at random
+      const chosenTreat = GOURMET_TREATS[Math.floor(Math.random() * GOURMET_TREATS.length)];
+      state.totalTreats += 1;
+      state.treatCounts[chosenTreat.id] += 1;
+
+      spawnFloatingPlusOne();
+
+      ui.lastCraftedBar.innerHTML = `Crafted <strong>+1 ${chosenTreat.emoji} ${chosenTreat.name}</strong> treat!`;
+      announceSR(`Crafted 1 ${chosenTreat.name} treat. Total treats: ${formatReadableNumber(state.totalTreats)}.`);
+      updateAllDisplays();
+    }
+
+    function buyHelper(helperId) {
+      const helper = HELPER_ROSTER.find((h) => h.id === helperId);
+      if (!helper) return;
+
+      const cost = getHelperCurrentCost(helper);
+      if (state.totalTreats < cost) return;
+
+      SoundFX.ensureContext();
+      SoundFX.playCraftPop();
+
+      state.totalTreats -= cost;
+      state.helperCounts[helper.id] = (state.helperCounts[helper.id] || 0) + 1;
+
+      ui.lastCraftedBar.innerHTML = `Hired <strong>${helper.emoji} ${helper.name}</strong>! Now making <strong>${formatReadableNumber(getTreatsPerSecond(), true)}</strong> treats/sec.`;
+      announceSR(`Hired ${helper.name}.`);
+      updateAllDisplays();
+      saveGameToStorage();
+    }
+
+    function buyTreatBatch(treatId) {
+      const treat = GOURMET_TREATS.find((t) => t.id === treatId);
+      if (!treat) return;
+
+      const cost = getTreatShopCurrentCost(treat);
+      if (state.totalTreats < cost) return;
+
+      SoundFX.ensureContext();
+      SoundFX.playCraftPop();
+
+      state.totalTreats -= cost;
+      state.treatPurchases[treat.id] = (state.treatPurchases[treat.id] || 0) + 1;
+      state.treatCounts[treat.id] += treat.batchAmount;
+
+      ui.lastCraftedBar.innerHTML = `Stocked <strong>+${treat.batchAmount} ${treat.emoji} ${treat.name}</strong> treats in your pantry!`;
+      announceSR(`Bought ${treat.batchAmount} ${treat.name} treats.`);
+      updateAllDisplays();
+      saveGameToStorage();
+    }
+
+    // Two-step "Start Over" button that asks twice before wiping saved data
+    function handleStartOverClick() {
+      if (!sceneState.startOverArmed) {
+        sceneState.startOverArmed = true;
+        ui.startOverBtn.classList.add("is-confirming");
+        ui.startOverBtn.textContent = "⚠️ Are you sure? Click again";
+        ui.startOverBtn.setAttribute("aria-label", "Are you sure you want to start over? Click again to confirm reset.");
+        announceSR("Are you sure you want to start over? Press Start Over a second time to confirm.");
+
+        clearTimeout(sceneState.startOverTimerId);
+        sceneState.startOverTimerId = setTimeout(() => {
+          resetStartOverButtonState();
+        }, GAME_CONFIG.startOverConfirmTimeoutMs);
+        return;
+      }
+
+      // Second click confirmed: wipe save and reset game cleanly
+      clearTimeout(sceneState.startOverTimerId);
+      resetStartOverButtonState();
+
+      const keepSound = state.soundEnabled;
+      state = createDefaultState();
+      state.soundEnabled = keepSound;
+      sceneState.cats = [];
+      sceneState.floatingPopups = [];
+      sceneState.helperFractionalBuffer = 0;
+
+      try {
+        window.localStorage.removeItem(GAME_CONFIG.storageKey);
+      } catch (_err) {
+        // Ignore storage error
+      }
+
+      saveGameToStorage();
+      spawnSidewalkCat();
+      updateAllDisplays();
+      ui.lastCraftedBar.textContent = "Fresh start! Click the big button to craft gourmet cat treats.";
+      announceSR("Game reset to a fresh start.");
+    }
+
+    function resetStartOverButtonState() {
+      sceneState.startOverArmed = false;
+      ui.startOverBtn.classList.remove("is-confirming");
+      ui.startOverBtn.textContent = "🔄 Start Over";
+      ui.startOverBtn.setAttribute("aria-label", "Start over and reset all progress");
+    }
+
+    /**
+     * ============================================================================
+     * NEIGHBORHOOD CAT VISITOR SIMULATION
+     * Cats walk along the sidewalk up to the chef person:
+     * - If the player has treats available, the person feeds the cat!
+     * - If the treat matches the cat's preference (or if it's returning and gets
+     *   its preferred treat), a red heart ❤️ appears above its head!
+     * - If the cat dislikes the treat, it turns around twitching its tail and
+     *   displays a speech bubble showing its preferred treat (tuna fish, piece of
+     *   cheese, chicken leg, or Kobe beef steak), then comes back later!
+     * ============================================================================
+     */
+    function spawnSidewalkCat() {
+      if (sceneState.cats.length >= GAME_CONFIG.maxSidewalkCats) return;
+
+      // Check if a picky cat from earlier is ready to return for its preferred treat
+      const returningRecord = state.returningPickyCats.shift();
+      const preferredTreatId = returningRecord
+        ? returningRecord.preferredTreatId
+        : GOURMET_TREATS[Math.floor(Math.random() * GOURMET_TREATS.length)].id;
+
+      const coatIndex = returningRecord
+        ? returningRecord.coatIndex
+        : Math.floor(Math.random() * CAT_COATS.length);
+
+      const canvasEl = document.getElementById("streetCanvas");
+      const visibleHalfWidth = (canvasEl ? canvasEl.clientWidth : 700) * 0.55;
+      const spawnFromLeft = Math.random() < 0.5;
+      const startX = spawnFromLeft
+        ? Math.max(40, sceneState.playerX - visibleHalfWidth - 55)
+        : Math.min(GAME_CONFIG.worldWidth - 40, sceneState.playerX + visibleHalfWidth + 55);
+
+      sceneState.cats.push({
+        id: nextCatId++,
+        x: startX,
+        facing: startX < sceneState.playerX ? 1 : -1, // Face toward the chef
+        coatIndex,
+        preferredTreatId,
+        isReturning: Boolean(returningRecord),
+        // Returning cats already show their preference speech bubble!
+        showPreferenceBubble: Boolean(returningRecord),
+        mood: "approaching", // "approaching" | "happy" | "disliked"
+        tailPhase: Math.random() * Math.PI * 2,
+        walkPhase: Math.random() * Math.PI * 2,
+        pauseTimer: 0,
+        speed: 62 + Math.random() * 24
+      });
+    }
+
+    function feedApproachingCat(cat) {
+      // Determine which treat to serve:
+      // 1) If the player has the cat's preferred treat in pantry, serve it!
+      // 2) Otherwise serve whichever gourmet treat is currently in stock.
+      let servedTreatId = null;
+
+      if (state.treatCounts[cat.preferredTreatId] > 0) {
+        servedTreatId = cat.preferredTreatId;
+      } else {
+        for (const t of GOURMET_TREATS) {
+          if (state.treatCounts[t.id] > 0) {
+            servedTreatId = t.id;
+            break;
+          }
+        }
+      }
+
+      if (!servedTreatId) return false;
+
+      // Consume 1 treat from pantry and total treats
+      state.treatCounts[servedTreatId] = Math.max(0, state.treatCounts[servedTreatId] - 1);
+      state.totalTreats = Math.max(0, state.totalTreats - 1);
+
+      // Face toward the cat and animate chef leaning down to serve
+      sceneState.playerFacing = cat.x >= sceneState.playerX ? 1 : -1;
+      sceneState.playerAction = "feeding";
+      sceneState.playerActionTimer = 0.65;
+
+      const treatMeta = GOURMET_TREATS.find((t) => t.id === servedTreatId);
+      const preferredMeta = GOURMET_TREATS.find((t) => t.id === cat.preferredTreatId);
+
+      if (servedTreatId === cat.preferredTreatId) {
+        // Cat loves it! Replace any speech bubble with a red heart ❤️
+        cat.mood = "happy";
+        cat.showPreferenceBubble = false;
+        cat.pauseTimer = 1.25;
+        state.happyCatsCount += 1;
+
+        // Reward bonus treats for delighting a cat with its favorite treat
+        const bonus = preferredMeta ? preferredMeta.heartBonus : 5;
+        state.totalTreats += bonus;
+
+        SoundFX.playHappyHeart();
+        ui.catStatusPill.textContent = `❤️ A ${CAT_COATS[cat.coatIndex].name} cat loved your ${treatMeta.name}! (+${formatReadableNumber(bonus)} bonus treats)`;
+        announceSR(`A cat loved your ${treatMeta.name} treat and has a red heart above its head.`);
+      } else {
+        // Cat dislikes this treat! Walks away twitching its tail with a speech bubble
+        // showing what it actually prefers, and queues up to return later.
+        cat.mood = "disliked";
+        cat.showPreferenceBubble = true;
+        cat.facing = cat.x >= sceneState.playerX ? 1 : -1; // Turn away from chef
+        cat.pauseTimer = 0.55;
+
+        state.returningPickyCats.push({
+          preferredTreatId: cat.preferredTreatId,
+          coatIndex: cat.coatIndex
+        });
+
+        SoundFX.playPickyMeow();
+        ui.catStatusPill.textContent = `💬 Picky ${CAT_COATS[cat.coatIndex].name} cat wanted ${preferredMeta.label} instead of ${treatMeta.name}—it will be back!`;
+        announceSR(`A picky cat disliked the ${treatMeta.name} and walked away twitching its tail, asking for ${preferredMeta.label}.`);
+      }
+
+      updateAllDisplays();
+      return true;
+    }
+
+    function updateSimulation(dt) {
+      // 1. Passive treat production from the 5 Kitchen Helpers
+      // 2. Chef walking movement along the extended sidewalk
+      let moveDir = 0;
+      if (walkInput.left) moveDir -= 1;
+      if (walkInput.right) moveDir += 1;
+
+      if (moveDir !== 0) {
+        sceneState.targetWalkX = null;
+      } else if (sceneState.targetWalkX !== null) {
+        const diff = sceneState.targetWalkX - sceneState.playerX;
+        if (Math.abs(diff) > 6) {
+          moveDir = Math.sign(diff);
+        } else {
+          sceneState.targetWalkX = null;
+        }
+      }
+
+      if (moveDir !== 0) {
+        sceneState.playerFacing = moveDir;
+        sceneState.playerX += moveDir * GAME_CONFIG.playerWalkSpeed * dt;
+        sceneState.playerX = Math.max(70, Math.min(GAME_CONFIG.worldWidth - 70, sceneState.playerX));
+        sceneState.playerWalkCycle += dt * 9.5;
+        sceneState.playerIsMoving = true;
+      } else {
+        sceneState.playerIsMoving = false;
+      }
+
+      // Smoothly scroll camera to follow the walking chef
+      const viewWidth = canvas.clientWidth || 700;
+      const desiredCameraX = Math.max(
+        0,
+        Math.min(GAME_CONFIG.worldWidth - viewWidth, sceneState.playerX - viewWidth * 0.45)
+      );
+      sceneState.cameraX += (desiredCameraX - sceneState.cameraX) * Math.min(1, dt * 7.5);
+
+      // 3. Chef action timer
+      if (sceneState.playerAction !== "idle") {
+        sceneState.playerActionTimer -= dt;
+        if (sceneState.playerActionTimer <= 0) {
+          sceneState.playerAction = "idle";
+        }
+      }
+
+      // 4. Spawn approaching neighborhood cats periodically
+      sceneState.spawnTimer -= dt;
+      if (sceneState.spawnTimer <= 0) {
+        spawnSidewalkCat();
+        sceneState.spawnTimer = 2.6 + Math.random() * 2.2;
+      }
+
+      // 5. Update cats on the sidewalk (approaching player's current position)
+      for (let i = sceneState.cats.length - 1; i >= 0; i--) {
+        const cat = sceneState.cats[i];
+        // Disliked cats twitch their tails rapidly as they walk away!
+        const tailSpeed = cat.mood === "disliked" ? 16 : 4.5;
+        cat.tailPhase += dt * tailSpeed;
+
+        if (cat.mood === "approaching") {
+          const offsetFromPlayer = cat.x - sceneState.playerX;
+          const absDist = Math.abs(offsetFromPlayer);
+
+          if (absDist > GAME_CONFIG.playerFeedReach) {
+            const stepDir = offsetFromPlayer > 0 ? -1 : 1;
+            cat.facing = stepDir;
+            cat.x += stepDir * cat.speed * dt;
+            cat.walkPhase += dt * 9;
+          } else {
+            cat.facing = offsetFromPlayer >= 0 ? -1 : 1;
+            // Try feeding the cat if we have any treats in stock
+            if (state.totalTreats >= 1) {
+              feedApproachingCat(cat);
+            }
+          }
+        } else if (cat.mood === "happy") {
+          if (cat.pauseTimer > 0) {
+            cat.pauseTimer -= dt;
+          } else {
+            cat.x += cat.facing * cat.speed * 1.15 * dt;
+            cat.walkPhase += dt * 10;
+            if (cat.x < -120 || cat.x > GAME_CONFIG.worldWidth + 120) {
+              sceneState.cats.splice(i, 1);
+            }
+          }
+        } else if (cat.mood === "disliked") {
+          if (cat.pauseTimer > 0) {
+            cat.pauseTimer -= dt;
+          } else {
+            cat.x += cat.facing * cat.speed * 1.1 * dt;
+            cat.walkPhase += dt * 10;
+            if (cat.x < -120 || cat.x > GAME_CONFIG.worldWidth + 120) {
+              sceneState.cats.splice(i, 1);
+            }
+          }
+        }
+      }
+
+      // 6. Periodic auto-save every few seconds
+      sceneState.autoSaveTimer += dt;
+      if (sceneState.autoSaveTimer >= GAME_CONFIG.autoSaveIntervalSeconds) {
+        sceneState.autoSaveTimer = 0;
+        saveGameToStorage();
+      }
+
+      updateAllDisplays();
+    }
+
+    /**
+     * ============================================================================
+     * HTML5 CANVAS CITY STREET RENDERER (Sidewalk Whiskers Aesthetic)
+     * Draws warm golden-hour city buildings, parked cars, concrete sidewalk,
+     * the chef person, animated cats, red hearts, and custom-drawn speech
+     * bubbles showing tuna fish, cheese, chicken leg, or Kobe beef steak.
+     * ============================================================================
+     */
+    const canvas = document.getElementById("streetCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const BUILDINGS = [
+      { x: 0,    w: 195, h: 205, wall: "#8c4a3c", trim: "#5c2e24", awning: "#2d6a4f", sign: "TUNA BAR" },
+      { x: 200,  w: 205, h: 235, wall: "#b5835a", trim: "#7a5233", awning: "#b91c1c", sign: "FROMAGE" },
+      { x: 410,  w: 190, h: 195, wall: "#576574", trim: "#38424d", awning: "#d97706", sign: "ROTISSERIE" },
+      { x: 605,  w: 215, h: 225, wall: "#9c6644", trim: "#6b4228", awning: "#1d4ed8", sign: "KOBE STEAK" },
+      { x: 825,  w: 210, h: 200, wall: "#7f5539", trim: "#523522", awning: "#047857", sign: "WHISKERS" },
+      { x: 1040, w: 200, h: 230, wall: "#8c4a3c", trim: "#5c2e24", awning: "#9333ea", sign: "CAT CAFE" },
+      { x: 1245, w: 210, h: 198, wall: "#6c757d", trim: "#495057", awning: "#b91c1c", sign: "FISH MARKET" },
+      { x: 1460, w: 205, h: 222, wall: "#a45a52", trim: "#6e3832", awning: "#ca8a04", sign: "BAKERY" },
+      { x: 1670, w: 200, h: 205, wall: "#576574", trim: "#38424d", awning: "#2d6a4f", sign: "DELI" }
+    ];
+
+    const PARKED_CARS = [
+      { x: 70,   w: 132, color: "#dc2626", isTaxi: false },
+      { x: 470,  w: 138, color: "#eab308", isTaxi: true },
+      { x: 780,  w: 134, color: "#2563eb", isTaxi: false },
+      { x: 1120, w: 136, color: "#059669", isTaxi: false },
+      { x: 1480, w: 138, color: "#7c3aed", isTaxi: true }
+    ];
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(220, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function drawRoundedRect(x, y, w, h, r) {
+      const radius = Math.min(r, w * 0.5, h * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + w, y, x + w, y + h, radius);
+      ctx.arcTo(x + w, y + h, x, y + h, radius);
+      ctx.arcTo(x, y + h, x, y, radius);
+      ctx.arcTo(x, y, x + w, y, radius);
+      ctx.closePath();
+    }
+
+    function renderStreetScene() {
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+
+      const roadHeight = Math.max(54, height * 0.17);
+      const sidewalkHeight = Math.max(50, height * 0.15);
+      const roadTopY = height - roadHeight;
+      const sidewalkTopY = roadTopY - sidewalkHeight;
+      const groundSurfaceY = sidewalkTopY + sidewalkHeight * 0.62;
+
+      // Gentle camera bob while walking (disabled when user prefers reduced motion)
+      const camBobY =
+        !prefersReducedMotion && sceneState.playerIsMoving
+          ? Math.sin(sceneState.playerWalkCycle * 2) * 1.4
+          : 0;
+
+      ctx.clearRect(0, 0, width, height);
+
+      // 1. Warm Golden-Afternoon Sky
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, sidewalkTopY);
+      skyGrad.addColorStop(0, "#5b8fb9");
+      skyGrad.addColorStop(0.55, "#b6d0e2");
+      skyGrad.addColorStop(1, "#f6d7b0");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, width, sidewalkTopY + 4);
+
+      // Translate into scrolling world coordinates for the extended city block
+      ctx.save();
+      ctx.translate(-sceneState.cameraX, camBobY);
+
+      // 2. City Buildings behind the Sidewalk
+      for (const b of BUILDINGS) {
+        if (b.x + b.w < sceneState.cameraX - 40 || b.x > sceneState.cameraX + width + 40) continue;
+        const topY = sidewalkTopY - b.h;
+        ctx.fillStyle = b.wall;
+        ctx.fillRect(b.x, topY, b.w, b.h);
+
+        ctx.fillStyle = b.trim;
+        ctx.fillRect(b.x - 3, topY - 8, b.w + 6, 10);
+
+        // Apartment windows
+        for (let wy = topY + 18; wy < sidewalkTopY - 78; wy += 52) {
+          for (let wx = b.x + 18; wx < b.x + b.w - 36; wx += 48) {
+            ctx.fillStyle = "#fef3c7";
+            ctx.fillRect(wx - 2, wy - 2, 26, 34);
+            ctx.fillStyle = "#334155";
+            ctx.fillRect(wx, wy, 22, 30);
+          }
+        }
+
+        // Storefront Awning & Sign
+        ctx.fillStyle = "#fef9c3";
+        ctx.fillRect(b.x + 22, sidewalkTopY - 46, b.w - 44, 38);
+
+        ctx.fillStyle = b.awning;
+        drawRoundedRect(b.x + 14, sidewalkTopY - 60, b.w - 28, 18, 5);
+        ctx.fill();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(b.sign, b.x + b.w * 0.5, sidewalkTopY - 48);
+      }
+
+      // 3. Concrete Sidewalk & Curb
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillRect(-100, sidewalkTopY, GAME_CONFIG.worldWidth + 200, sidewalkHeight);
+
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 1.5;
+      for (let gx = 0; gx <= GAME_CONFIG.worldWidth + 80; gx += 72) {
+        ctx.beginPath();
+        ctx.moveTo(gx, sidewalkTopY);
+        ctx.lineTo(gx - 10, roadTopY);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = "#64748b";
+      ctx.fillRect(-100, roadTopY - 6, GAME_CONFIG.worldWidth + 200, 8);
+
+      // 4. Asphalt Street & Center Line
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(-100, roadTopY, GAME_CONFIG.worldWidth + 200, roadHeight + 10);
+
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([26, 22]);
+      ctx.beginPath();
+      ctx.moveTo(-50, roadTopY + roadHeight * 0.56);
+      ctx.lineTo(GAME_CONFIG.worldWidth + 50, roadTopY + roadHeight * 0.56);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 5. Walking Chef Person on the Sidewalk
+      drawChefPerson(
+        sceneState.playerX,
+        groundSurfaceY,
+        sceneState.playerAction === "feeding",
+        sceneState.playerFacing,
+        sceneState.playerIsMoving,
+        sceneState.playerWalkCycle
+      );
+
+      // 6. Visiting Neighborhood Cats
+      for (const cat of sceneState.cats) {
+        drawSidewalkCat(cat, groundSurfaceY + 4);
+      }
+
+      // 7. Parked Cars in Foreground
+      const carY = roadTopY + roadHeight * 0.44;
+      for (const car of PARKED_CARS) {
+        if (car.x + car.w < sceneState.cameraX - 40 || car.x > sceneState.cameraX + width + 40) continue;
+        drawParkedCar(car, carY);
+      }
+
+      ctx.restore();
+    }
+
+    function drawChefPerson(x, groundY, isFeeding, facing = 1, isMoving = false, walkCycle = 0) {
+      ctx.save();
+      ctx.translate(x, groundY);
+
+      // Shadow
+      ctx.fillStyle = "rgba(15, 23, 42, 0.28)";
+      ctx.beginPath();
+      ctx.ellipse(0, 3, 22, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.scale(facing, 1);
+
+      const crouchY = isFeeding ? 18 : 0;
+      const leanAngle = isFeeding ? 0.32 : 0;
+      const stride = isMoving ? Math.sin(walkCycle) * 10 : 0;
+
+      // Legs with animated walking stride
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 8;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-4, -42 + crouchY * 0.5);
+      ctx.lineTo(-4 - stride, -4);
+      ctx.moveTo(5, -42 + crouchY * 0.5);
+      ctx.lineTo(5 + stride, -4);
+      ctx.stroke();
+
+      // Shoes following stride
+      ctx.fillStyle = "#f8fafc";
+      drawRoundedRect(-10 - stride, -7, 13, 7, 3);
+      ctx.fill();
+      drawRoundedRect(-1 + stride, -7, 13, 7, 3);
+      ctx.fill();
+
+      // Torso & Head
+      ctx.save();
+      ctx.translate(0, -42 + crouchY * 0.65);
+      ctx.rotate(leanAngle);
+
+      // Apron & Chef Coat
+      ctx.fillStyle = "#0d9488";
+      drawRoundedRect(-13, -40, 26, 42, 10);
+      ctx.fill();
+
+      ctx.fillStyle = "#fef3c7";
+      drawRoundedRect(-8, -32, 18, 32, 5);
+      ctx.fill();
+
+      // Head
+      ctx.fillStyle = "#f3c6a5";
+      ctx.beginPath();
+      ctx.arc(2, -54, 13.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Chef Toque Hat
+      ctx.fillStyle = "#ffffff";
+      drawRoundedRect(-9, -76, 22, 14, 5);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(-4, -77, 8, 0, Math.PI * 2);
+      ctx.arc(4, -79, 9, 0, Math.PI * 2);
+      ctx.arc(11, -76, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Eye & Smile
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.arc(8, -54, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#7c2d12";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(7, -50, 4, 0.1, Math.PI * 0.75);
+      ctx.stroke();
+
+      // Offering / Swinging Arm
+      const armSwing = isMoving && !isFeeding ? -stride * 0.8 : 0;
+      ctx.strokeStyle = "#0f766e";
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(4, -30);
+      ctx.lineTo(isFeeding ? 26 : 12 + armSwing, isFeeding ? 12 : -10);
+      ctx.stroke();
+
+      ctx.fillStyle = "#f3c6a5";
+      ctx.beginPath();
+      ctx.arc(isFeeding ? 28 : 13 + armSwing, isFeeding ? 14 : -9, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function drawSidewalkCat(cat, groundY) {
+      const coat = CAT_COATS[cat.coatIndex % CAT_COATS.length];
+
+      ctx.save();
+      ctx.translate(cat.x, groundY);
+      ctx.scale(cat.facing, 1);
+
+      // Ground shadow
+      ctx.fillStyle = "rgba(15, 23, 42, 0.24)";
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 18, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tail (twitches sharply when cat dislikes a treat; upright when happy)
+      ctx.strokeStyle = coat.body;
+      ctx.lineWidth = 5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-14, -15);
+      if (cat.mood === "disliked") {
+        const twitch = Math.sin(cat.tailPhase) * 9;
+        ctx.quadraticCurveTo(-25, -24, -19 + twitch, -36);
+      } else {
+        const sway = Math.sin(cat.tailPhase) * 3;
+        ctx.quadraticCurveTo(-22, -32, -16 + sway, -42);
+      }
+      ctx.stroke();
+
+      // Walking Paws
+      const isWalking =
+        cat.pauseTimer <= 0 &&
+        (Math.abs(cat.x - sceneState.playerX) > GAME_CONFIG.playerFeedReach + 2 || cat.mood !== "approaching");
+      const legBob = isWalking ? Math.sin(cat.walkPhase) * 4 : 0;
+
+      ctx.fillStyle = coat.body;
+      drawRoundedRect(-12 + legBob, -10, 5, 10, 2.5);
+      ctx.fill();
+      drawRoundedRect(7 - legBob, -10, 5, 10, 2.5);
+      ctx.fill();
+
+      // Torso
+      const bounce = isWalking ? Math.abs(Math.sin(cat.walkPhase)) * 1.8 : 0;
+      ctx.fillStyle = coat.body;
+      drawRoundedRect(-16, -23 - bounce, 32, 16, 8);
+      ctx.fill();
+
+      // Stripes
+      ctx.fillStyle = coat.stripe;
+      drawRoundedRect(-8, -23 - bounce, 3.5, 8, 1.5);
+      ctx.fill();
+      drawRoundedRect(-1, -23 - bounce, 3.5, 9, 1.5);
+      ctx.fill();
+
+      // Head & Ears
+      const headX = 14;
+      const headY = -24 - bounce;
+
+      ctx.fillStyle = coat.body;
+      ctx.beginPath();
+      ctx.moveTo(headX - 7, headY - 6);
+      ctx.lineTo(headX - 4, headY - 16);
+      ctx.lineTo(headX + 1, headY - 7);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(headX + 1, headY - 7);
+      ctx.lineTo(headX + 6, headY - 16);
+      ctx.lineTo(headX + 8, headY - 6);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(headX, headY, 9.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Eyes
+      if (cat.mood === "happy") {
+        ctx.strokeStyle = coat.eye;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(headX + 3.5, headY - 1.5, 2.5, Math.PI, 0);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = coat.eye;
+        ctx.beginPath();
+        ctx.arc(headX + 4, headY - 1.5, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Nose
+      ctx.fillStyle = coat.nose;
+      ctx.beginPath();
+      ctx.arc(headX + 8.5, headY + 1.5, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+
+      // Above-head Reaction:
+      // 1) Red Heart ❤️ when the cat accepts its preferred treat!
+      // 2) Speech Bubble with custom-drawn picture of preferred treat (tuna fish,
+      //    piece of cheese, chicken leg, or Kobe beef steak) when picky/returning!
+      const overheadY = groundY - 66;
+      if (cat.mood === "happy") {
+        drawRedHeartBadge(cat.x, overheadY);
+      } else if (cat.showPreferenceBubble) {
+        drawTreatPreferenceBubble(cat.x, overheadY, cat.preferredTreatId);
+      }
+    }
+
+    /**
+     * Draws a crisp red heart ❤️ above a delighted cat's head.
+     */
+    function drawRedHeartBadge(cx, cy) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.fillStyle = "#ef4444";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+
+      ctx.beginPath();
+      ctx.moveTo(0, 8);
+      ctx.bezierCurveTo(-14, -2, -14, -14, 0, -6);
+      ctx.bezierCurveTo(14, -14, 14, -2, 0, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /**
+     * Draws a white comic speech bubble above the cat's head containing a clear
+     * vector illustration of the exact treat the cat prefers:
+     * - tuna: a tuna fish
+     * - cheese: a wedge of Swiss/cheddar cheese
+     * - chicken: a roasted chicken leg
+     * - kobe: a marbled Kobe beef steak
+     */
+    function drawTreatPreferenceBubble(cx, cy, treatId) {
+      ctx.save();
+      ctx.translate(cx, cy - 10);
+
+      // Speech bubble rounded box + pointer tail
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 2;
+
+      drawRoundedRect(-24, -22, 48, 36, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bubble pointer triangle
+      ctx.beginPath();
+      ctx.moveTo(-5, 14);
+      ctx.lineTo(0, 21);
+      ctx.lineTo(5, 14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Draw custom picture of the preferred treat inside the bubble
+      if (treatId === "tuna") {
+        // Tuna fish
+        ctx.fillStyle = "#0284c7";
+        ctx.beginPath();
+        ctx.ellipse(-2, -4, 13, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Tail fin
+        ctx.beginPath();
+        ctx.moveTo(10, -4);
+        ctx.lineTo(17, -10);
+        ctx.lineTo(17, 2);
+        ctx.closePath();
+        ctx.fill();
+        // Eye
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(-9, -5, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (treatId === "cheese") {
+        // Piece of cheese wedge
+        ctx.fillStyle = "#facc15";
+        ctx.strokeStyle = "#ca8a04";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-14, 4);
+        ctx.lineTo(14, 4);
+        ctx.lineTo(14, -7);
+        ctx.lineTo(-14, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Cheese holes
+        ctx.fillStyle = "#eab308";
+        ctx.beginPath();
+        ctx.arc(4, 0, 2.2, 0, Math.PI * 2);
+        ctx.arc(-4, 1.5, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (treatId === "chicken") {
+        // Roasted chicken leg
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(3, -6, 11, 4);
+        ctx.beginPath();
+        ctx.arc(14, -6, 2.5, 0, Math.PI * 2);
+        ctx.arc(14, -2, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#b45309";
+        ctx.beginPath();
+        ctx.ellipse(-4, -4, 10, 7, -0.15, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (treatId === "kobe") {
+        // Kobe beef steak with marbling
+        ctx.fillStyle = "#be123c";
+        ctx.strokeStyle = "#881337";
+        ctx.lineWidth = 1.5;
+        drawRoundedRect(-14, -11, 28, 15, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        // White Wagyu marbling lines
+        ctx.strokeStyle = "#ffe4e6";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-9, -6);
+        ctx.lineTo(-3, -2);
+        ctx.moveTo(2, -8);
+        ctx.lineTo(8, -1);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function drawParkedCar(car, groundY) {
+      ctx.save();
+      ctx.translate(car.x, groundY);
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.42)";
+      ctx.beginPath();
+      ctx.ellipse(car.w * 0.5, 14, car.w * 0.52, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = car.color;
+      drawRoundedRect(24, -40, car.w - 48, 22, 10);
+      ctx.fill();
+
+      ctx.fillStyle = "#bae6fd";
+      drawRoundedRect(32, -36, (car.w - 64) * 0.46, 14, 4);
+      ctx.fill();
+      drawRoundedRect(32 + (car.w - 64) * 0.52, -36, (car.w - 64) * 0.46, 14, 4);
+      ctx.fill();
+
+      ctx.fillStyle = car.color;
+      drawRoundedRect(0, -20, car.w, 25, 8);
+      ctx.fill();
+
+      if (car.isTaxi) {
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(14, -9, car.w - 28, 4);
+      }
+
+      [26, car.w - 26].forEach((wx) => {
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(wx, 7, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#cbd5e1";
+        ctx.beginPath();
+        ctx.arc(wx, 7, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.restore();
+    }
+
+    /**
+     * ============================================================================
+     * EVENT LISTENERS, WALKING CONTROLS, OFFLINE EARNINGS CHECK & MAIN LOOP
+     * ============================================================================
+     */
+    ui.craftTreatBtn.addEventListener("click", handleCraftRandomTreat);
+
+    // Keyboard Arrow Left/Right and A/D controls for walking along the sidewalk
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+        walkInput.left = true;
+      } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+        walkInput.right = true;
+      } else if (e.key === "f" || e.key === "F") {
+        e.preventDefault();
+        handleCraftRandomTreat();
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+        walkInput.left = false;
+      } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+        walkInput.right = false;
+      }
+    });
+
+    // On-screen Walk Left / Walk Right hold buttons for touch and mouse
+    function bindHoldWalkButton(buttonEl, directionKey) {
+      const startHold = (e) => {
+        e.preventDefault();
+        walkInput[directionKey] = true;
+      };
+      const endHold = () => {
+        walkInput[directionKey] = false;
+      };
+
+      buttonEl.addEventListener("mousedown", startHold);
+      buttonEl.addEventListener("touchstart", startHold, { passive: false });
+      window.addEventListener("mouseup", endHold);
+      window.addEventListener("touchend", endHold);
+      buttonEl.addEventListener("mouseleave", endHold);
+    }
+
+    bindHoldWalkButton(ui.walkLeftBtn, "left");
+    bindHoldWalkButton(ui.walkRightBtn, "right");
+
+    // Tap or click anywhere on the city street canvas to walk smoothly to that spot
+    canvas.addEventListener("pointerdown", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const worldX = Math.max(70, Math.min(GAME_CONFIG.worldWidth - 70, sceneState.cameraX + clickX));
+      sceneState.targetWalkX = worldX;
+    });
+
+    ui.soundToggleBtn.addEventListener("click", () => {
+      state.soundEnabled = !state.soundEnabled;
+      SoundFX.enabled = state.soundEnabled;
+      ui.soundToggleBtn.setAttribute("aria-pressed", String(state.soundEnabled));
+      ui.soundToggleBtn.textContent = state.soundEnabled ? "🔊 Sound On" : "🔇 Sound Off";
+      if (state.soundEnabled) SoundFX.ensureContext();
+      saveGameToStorage();
+    });
+
+    ui.startOverBtn.addEventListener("click", handleStartOverClick);
+
+    ui.closeWelcomeBackBtn.addEventListener("click", () => {
+      ui.welcomeBackOverlay.hidden = true;
+      ui.craftTreatBtn.focus();
+    });
+
+    // Save automatically whenever the player switches tabs or closes/leaves the page
+    window.addEventListener("beforeunload", saveGameToStorage);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        saveGameToStorage();
+      }
+    });
+
+    let lastFrameTime = performance.now();
+
+    function mainLoop(now) {
+      const dt = Math.min(0.1, Math.max(0, (now - lastFrameTime) / 1000));
+      lastFrameTime = now;
+
+      updateSimulation(dt);
+      renderStreetScene();
+
+      requestAnimationFrame(mainLoop);
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+
+    window.onload = function () {
+      resizeCanvas();
+      buildShopButtons();
+
+      // Load saved progress and calculate offline earnings (up to 8 hours)
+      const loaded = loadGameFromStorage();
+      if (loaded) {
+        state = loaded;
+        SoundFX.enabled = state.soundEnabled;
+        ui.soundToggleBtn.setAttribute("aria-pressed", String(state.soundEnabled));
+        ui.soundToggleBtn.textContent = state.soundEnabled ? "🔊 Sound On" : "🔇 Sound Off";
+
+        const nowMs = Date.now();
+        const rawAwaySeconds = Math.max(0, (nowMs - state.lastSavedTimestamp) / 1000);
+        const cappedAwaySeconds = Math.min(GAME_CONFIG.maxOfflineSeconds, rawAwaySeconds);
+        const tps = getTreatsPerSecond();
+
+        if (cappedAwaySeconds >= 5 && tps > 0) {
+          const earnedOffline = Math.floor(cappedAwaySeconds * tps);
+          if (earnedOffline > 0) {
+            state.totalTreats += earnedOffline;
+            // Distribute offline treats evenly across the 4 gourmet treat types
+            const perType = Math.floor(earnedOffline / GOURMET_TREATS.length);
+            const remainder = earnedOffline % GOURMET_TREATS.length;
+            GOURMET_TREATS.forEach((t, idx) => {
+              state.treatCounts[t.id] += perType + (idx < remainder ? 1 : 0);
+            });
+
+            const wasCapped = rawAwaySeconds > GAME_CONFIG.maxOfflineSeconds;
+            ui.welcomeBackTimeText.textContent = `You were away for ${formatDurationAway(cappedAwaySeconds)}${wasCapped ? " (8-hour maximum)" : ""}. Your kitchen helpers kept crafting treats while you were gone!`;
+            ui.welcomeBackEarnedBox.textContent = `+${formatReadableNumber(earnedOffline)} Gourmet Treats Earned`;
+            ui.welcomeBackOverlay.hidden = false;
+            ui.closeWelcomeBackBtn.focus();
+            announceSR(`Welcome back! You earned ${formatReadableNumber(earnedOffline)} gourmet treats while you were away.`);
+          }
+        }
+      }
+
+      spawnSidewalkCat();
+      sceneState.cameraX = Math.max(
+        0,
+        Math.min(GAME_CONFIG.worldWidth - (canvas.clientWidth || 700), sceneState.playerX - (canvas.clientWidth || 700) * 0.45)
+      );
+      updateAllDisplays();
+      saveGameToStorage();
+
+      lastFrameTime = performance.now();
+      requestAnimationFrame(mainLoop);
+    };
+  </script>
+</body>
+</html>
