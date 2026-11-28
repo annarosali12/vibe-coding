@@ -1,0 +1,1394 @@
+<!--
+  // v1.1 - enhanced full-page keyboard navigation (arrow keys + Enter/Spacebar)
+  // Project: Cat vs. Dog Three-in-a-Row Board Game
+  // Libraries Used: None (0 external libraries, 0 external network requests).
+  // Built with pure semantic HTML5, modern responsive CSS, and Vanilla JavaScript
+  // with crisp inline SVG illustrations and system UI typography for instant offline-ready play.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cat vs. Dog — Three-in-a-Row Board Game</title>
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & THEME VARIABLES
+       ========================================================================== */
+    :root {
+      --bg-gradient-start: #fdf8f3;
+      --bg-gradient-end: #eef4f8;
+      --card-bg: #ffffff;
+      --card-border: #e2e8f0;
+      --text-primary: #1e293b;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      /* Distinct Piece Colors & Tints */
+      --cat-color: #d97706;       /* Warm Amber-Orange */
+      --cat-bg: #fef3c7;
+      --cat-border: #f59e0b;
+
+      --dog-color: #0284c7;       /* Crisp Sky-Blue */
+      --dog-bg: #e0f2fe;
+      --dog-border: #0ea5e9;
+
+      /* Board & Interactive Surfaces */
+      --board-bg: #cbd5e1;
+      --cell-bg: #ffffff;
+      --cell-hover: #f8fafc;
+      --cell-win-bg: #dcfce7;
+      --cell-win-border: #16a34a;
+
+      /* Focus Ring & Buttons */
+      --focus-ring: #6366f1;
+      --btn-primary-bg: #1e293b;
+      --btn-primary-hover: #0f172a;
+      --btn-primary-text: #ffffff;
+      --btn-secondary-bg: #f1f5f9;
+      --btn-secondary-hover: #e2e8f0;
+      --btn-secondary-text: #334155;
+
+      /* Shadows & Radii */
+      --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
+      --radius-lg: 20px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    /* ==========================================================================
+       2. RESET & BASE TYPOGRAPHY
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: linear-gradient(135deg, var(--bg-gradient-start) 0%, var(--bg-gradient-end) 100%);
+      color: var(--text-primary);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      line-height: 1.5;
+    }
+
+    /* Screen-reader only utility class */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* High-visibility keyboard focus indicator */
+    :focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 3px;
+    }
+
+    /* ==========================================================================
+       3. MAIN CONTAINER & HEADER
+       ========================================================================== */
+    .game-wrapper {
+      width: 100%;
+      max-width: 540px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .game-header {
+      text-align: center;
+    }
+
+    .game-title {
+      font-size: clamp(1.4rem, 4vw, 1.85rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+
+    .game-subtitle {
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+      margin-top: 0.25rem;
+    }
+
+    /* ==========================================================================
+       4. SETUP CONTROLS (MODE & PIECE SELECTOR)
+       ========================================================================== */
+    .controls-panel {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.85rem;
+      background: #f8fafc;
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-md);
+      padding: 0.95rem;
+    }
+
+    @media (min-width: 480px) {
+      .controls-panel {
+        grid-template-columns: 1.35fr 1fr;
+      }
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .control-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .segmented-group {
+      display: flex;
+      background: #e2e8f0;
+      padding: 3px;
+      border-radius: var(--radius-sm);
+      gap: 3px;
+    }
+
+    .seg-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 0.5rem 0.4rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      min-height: 38px;
+    }
+
+    .seg-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: #ffffff;
+      color: var(--text-primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .seg-btn[data-piece="cat"][aria-pressed="true"] {
+      color: #b45309;
+      background: var(--cat-bg);
+    }
+
+    .seg-btn[data-piece="dog"][aria-pressed="true"] {
+      color: #0369a1;
+      background: var(--dog-bg);
+    }
+
+    .mini-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================================
+       5. TURN & STATUS ANNOUNCEMENT BANNER
+       ========================================================================== */
+    .status-banner {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.65rem;
+      padding: 0.8rem 1rem;
+      border-radius: var(--radius-md);
+      font-size: 1.05rem;
+      font-weight: 700;
+      text-align: center;
+      background: #f1f5f9;
+      border: 2px solid #cbd5e1;
+      color: var(--text-primary);
+      min-height: 54px;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .status-banner.turn-cat {
+      background: var(--cat-bg);
+      border-color: var(--cat-border);
+      color: #92400e;
+    }
+
+    .status-banner.turn-dog {
+      background: var(--dog-bg);
+      border-color: var(--dog-border);
+      color: #075985;
+    }
+
+    .status-banner.game-win {
+      background: var(--cell-win-bg);
+      border-color: var(--cell-win-border);
+      color: #14532d;
+    }
+
+    .status-banner.game-draw {
+      background: #f3e8ff;
+      border-color: #a855f7;
+      color: #581c87;
+    }
+
+    .status-icon {
+      width: 24px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================================
+       6. 3x3 BOARD GRID & CELLS
+       ========================================================================== */
+    .board-container {
+      width: 100%;
+      max-width: 390px;
+      margin: 0 auto;
+    }
+
+    .board-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 10px;
+      background-color: var(--board-bg);
+      padding: 10px;
+      border-radius: var(--radius-lg);
+      aspect-ratio: 1 / 1;
+      box-shadow: inset 0 2px 5px rgba(15, 23, 42, 0.12);
+    }
+
+    .board-cell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background-color: var(--cell-bg);
+      border: 2px solid transparent;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12%;
+      transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 2px 4px rgba(15, 23, 42, 0.06);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .board-cell:hover:not(:disabled) {
+      background-color: var(--cell-hover);
+      border-color: #94a3b8;
+      transform: translateY(-1px);
+    }
+
+    .board-cell:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    /* Clear visual ring when navigating grid with arrow keys */
+    .board-cell:focus-visible,
+    .board-cell.keyboard-selected {
+      outline: 4px solid var(--focus-ring);
+      outline-offset: -2px;
+      z-index: 2;
+    }
+
+    .board-cell:disabled {
+      cursor: default;
+    }
+
+    /* Occupied cell tints */
+    .board-cell.occupied-cat {
+      background-color: #fffbeb;
+      border-color: #fcd34d;
+    }
+
+    .board-cell.occupied-dog {
+      background-color: #f0f9ff;
+      border-color: #7dd3fc;
+    }
+
+    /* Highlight winning three-in-a-row squares */
+    .board-cell.winning-cell {
+      background-color: var(--cell-win-bg);
+      border-color: var(--cell-win-border);
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.25);
+      animation: winPulse 0.55s ease-out;
+    }
+
+    @keyframes winPulse {
+      0% { transform: scale(0.92); }
+      55% { transform: scale(1.05); }
+      100% { transform: scale(1); }
+    }
+
+    /* Piece SVG entrance animation */
+    .piece-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      animation: pieceDrop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes pieceDrop {
+      0% {
+        opacity: 0;
+        transform: scale(0.55);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    /* ==========================================================================
+       7. ACTION BUTTONS & KEYBOARD HINT
+       ========================================================================== */
+    .actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      justify-content: center;
+    }
+
+    .action-btn {
+      flex: 1 1 140px;
+      min-height: 46px;
+      padding: 0.65rem 1rem;
+      border-radius: var(--radius-md);
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .action-btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background-color: var(--btn-primary-bg);
+      color: var(--btn-primary-text);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--btn-primary-hover);
+    }
+
+    .btn-secondary {
+      background-color: var(--btn-secondary-bg);
+      color: var(--btn-secondary-text);
+      border-color: var(--card-border);
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--btn-secondary-hover);
+    }
+
+    .keyboard-hint {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    kbd {
+      display: inline-block;
+      padding: 0.1rem 0.4rem;
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      box-shadow: 0 1px 0 #cbd5e1;
+    }
+
+    /* ==========================================================================
+       8. SCOREBOARD (VS COMPUTER — SAVED IN LOCALSTORAGE)
+       ========================================================================== */
+    .scoreboard-section {
+      border-top: 1px solid var(--card-border);
+      padding-top: 1rem;
+    }
+
+    .scoreboard-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.6rem;
+    }
+
+    .scoreboard-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .score-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.6rem;
+    }
+
+    .score-box {
+      background: #f8fafc;
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-md);
+      padding: 0.65rem 0.5rem;
+      text-align: center;
+    }
+
+    .score-value {
+      display: block;
+      font-size: 1.45rem;
+      font-weight: 800;
+      line-height: 1.2;
+      color: var(--text-primary);
+    }
+
+    .score-box.wins .score-value {
+      color: #15803d;
+    }
+
+    .score-box.losses .score-value {
+      color: #b91c1c;
+    }
+
+    .score-box.draws .score-value {
+      color: #6d28d9;
+    }
+
+    .score-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .piece-svg,
+      .board-cell.winning-cell,
+      .board-cell,
+      .status-banner {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-wrapper">
+    <!-- Header Section -->
+    <header class="game-header">
+      <h1 class="game-title" id="app-title">Cat vs. Dog</h1>
+      <p class="game-subtitle" id="app-subtitle">Place three matching faces in a row, column, or diagonal to win!</p>
+    </header>
+
+    <!-- Game Mode & Player Symbol Controls -->
+    <section class="controls-panel" aria-label="Game Settings">
+      <div class="control-group">
+        <span class="control-label" id="mode-group-label">Opponent</span>
+        <div class="segmented-group" role="group" aria-labelledby="mode-group-label">
+          <button type="button" class="seg-btn" data-mode="easy" aria-pressed="true">Easy AI</button>
+          <button type="button" class="seg-btn" data-mode="hard" aria-pressed="false">Hard AI</button>
+          <button type="button" class="seg-btn" data-mode="friend" aria-pressed="false">Friend</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label" id="piece-group-label">Your Symbol</span>
+        <div class="segmented-group" role="group" aria-labelledby="piece-group-label">
+          <button type="button" class="seg-btn" data-piece="cat" aria-pressed="true">
+            <span class="mini-icon" id="btn-cat-icon" aria-hidden="true"></span>
+            <span id="btn-cat-label">Cat</span>
+          </button>
+          <button type="button" class="seg-btn" data-piece="dog" aria-pressed="false">
+            <span class="mini-icon" id="btn-dog-icon" aria-hidden="true"></span>
+            <span id="btn-dog-label">Dog</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Turn & Winner Announcement Banner -->
+    <div id="status-banner" class="status-banner turn-cat" role="status" aria-live="polite" aria-atomic="true">
+      <span id="status-icon" class="status-icon" aria-hidden="true"></span>
+      <span id="status-text">Your Turn (Cat)</span>
+    </div>
+
+    <!-- 3x3 Square Board Grid -->
+    <section class="board-container" aria-label="Game Board">
+      <div id="board-grid" class="board-grid" role="grid" aria-label="Three by three Cat and Dog board">
+        <!-- 9 interactive cells are rendered dynamically by JavaScript -->
+      </div>
+    </section>
+
+    <!-- Primary Game Action Buttons -->
+    <div class="actions-row">
+      <button type="button" id="new-game-btn" class="action-btn btn-primary">New Game</button>
+      <button type="button" id="reset-score-btn" class="action-btn btn-secondary">Reset Score</button>
+    </div>
+
+    <!-- Keyboard Accessibility Instructions -->
+    <p class="keyboard-hint">
+      Keyboard: Use <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> to pick a square, <kbd>Enter</kbd> or <kbd>Space</kbd> to place.
+    </p>
+
+    <!-- Computer Scoreboard (Saved in localStorage) -->
+    <section class="scoreboard-section" aria-labelledby="scoreboard-heading">
+      <div class="scoreboard-header">
+        <h2 class="scoreboard-title" id="scoreboard-heading">Scoreboard vs. Computer</h2>
+      </div>
+      <div class="score-grid">
+        <div class="score-box wins">
+          <span class="score-value" id="score-wins">0</span>
+          <span class="score-label" id="label-wins">Wins</span>
+        </div>
+        <div class="score-box losses">
+          <span class="score-value" id="score-losses">0</span>
+          <span class="score-label" id="label-losses">Losses</span>
+        </div>
+        <div class="score-box draws">
+          <span class="score-value" id="score-draws">0</span>
+          <span class="score-label" id="label-draws">Draws</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /* ==========================================================================
+       TEACHER / EDITOR CONFIGURATION OBJECT
+       Update titles, piece names, status messages, AI delay, or storage keys
+       right here without needing to touch any game logic below.
+       ========================================================================== */
+    const GAME_CONFIG = {
+      title: "Cat vs. Dog",
+      subtitle: "Place three matching faces in a row, column, or diagonal to win!",
+      pieces: {
+        cat: { name: "Cat" },
+        dog: { name: "Dog" }
+      },
+      modes: {
+        easy: "Easy AI",
+        hard: "Hard AI",
+        friend: "Friend"
+      },
+      buttons: {
+        newGame: "New Game",
+        resetScore: "Reset Score",
+        resetScoreConfirm: "Confirm Reset?"
+      },
+      scoreboard: {
+        heading: "Scoreboard vs. Computer",
+        winsLabel: "Wins",
+        lossesLabel: "Losses",
+        drawsLabel: "Draws",
+        storageKey: "cat_dog_board_game_scores_v1"
+      },
+      messages: {
+        yourTurn: (pieceName) => `Your Turn (${pieceName})`,
+        friendTurn: (pieceName) => `${pieceName}'s Turn`,
+        computerThinking: (pieceName) => `Computer (${pieceName}) is thinking...`,
+        youWin: (pieceName) => `You Win! (${pieceName})`,
+        computerWins: (pieceName) => `Computer Wins! (${pieceName})`,
+        friendWins: (pieceName) => `${pieceName} Wins!`,
+        draw: "It's a Draw! Nobody got three in a row."
+      },
+      timings: {
+        // Pause in milliseconds before the computer makes its move so the human
+        // player can clearly see their own move land on the board first.
+        computerMoveDelayMs: 600,
+        // How long the "Confirm Reset?" button state stays active before reverting.
+        resetConfirmTimeoutMs: 3000
+      }
+    };
+
+    /* ==========================================================================
+       1. DISTINCT INLINE SVG ILLUSTRATIONS (CAT FACE & DOG FACE)
+       Using distinct geometric silhouettes (pointed triangular ears + whiskers
+       for Cat; floppy rounded ears + snout patch for Dog) ensures players
+       never rely on color alone.
+       ========================================================================== */
+    const PIECE_SVGS = {
+      cat: `
+        <svg class="piece-svg" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+          <!-- Pointed Cat Ears -->
+          <polygon points="16,44 22,10 46,30" fill="#f59e0b" stroke="#92400e" stroke-width="4" stroke-linejoin="round"/>
+          <polygon points="84,44 78,10 54,30" fill="#f59e0b" stroke="#92400e" stroke-width="4" stroke-linejoin="round"/>
+          <!-- Inner Pink Ears -->
+          <polygon points="22,38 25,18 40,30" fill="#fed7aa"/>
+          <polygon points="78,38 75,18 60,30" fill="#fed7aa"/>
+          <!-- Cat Head Silhouette -->
+          <ellipse cx="50" cy="56" rx="36" ry="31" fill="#fbbf24" stroke="#92400e" stroke-width="4"/>
+          <!-- Eyes -->
+          <circle cx="37" cy="51" r="4.5" fill="#1e293b"/>
+          <circle cx="63" cy="51" r="4.5" fill="#1e293b"/>
+          <circle cx="38.5" cy="49.5" r="1.5" fill="#ffffff"/>
+          <circle cx="64.5" cy="49.5" r="1.5" fill="#ffffff"/>
+          <!-- Triangle Cat Nose & Mouth -->
+          <polygon points="45,60 55,60 50,66" fill="#be185d"/>
+          <path d="M41,70 Q46,74 50,66 Q54,74 59,70" fill="none" stroke="#92400e" stroke-width="3" stroke-linecap="round"/>
+          <!-- Whiskers -->
+          <line x1="10" y1="56" x2="28" y2="59" stroke="#92400e" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="12" y1="66" x2="28" y2="65" stroke="#92400e" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="90" y1="56" x2="72" y2="59" stroke="#92400e" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="88" y1="66" x2="72" y2="65" stroke="#92400e" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+      `,
+      dog: `
+        <svg class="piece-svg" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+          <!-- Rounded Dog Head Silhouette -->
+          <rect x="20" y="22" width="60" height="62" rx="28" fill="#38bdf8" stroke="#075985" stroke-width="4"/>
+          <!-- Floppy Hanging Dog Ears -->
+          <rect x="8" y="28" width="18" height="42" rx="9" transform="rotate(10 17 49)" fill="#0284c7" stroke="#075985" stroke-width="4"/>
+          <rect x="74" y="28" width="18" height="42" rx="9" transform="rotate(-10 83 49)" fill="#0284c7" stroke="#075985" stroke-width="4"/>
+          <!-- Light Muzzle / Snout Patch -->
+          <ellipse cx="50" cy="64" rx="19" ry="15" fill="#e0f2fe"/>
+          <!-- Eyes -->
+          <circle cx="38" cy="45" r="4.5" fill="#1e293b"/>
+          <circle cx="62" cy="45" r="4.5" fill="#1e293b"/>
+          <circle cx="39.5" cy="43.5" r="1.5" fill="#ffffff"/>
+          <circle cx="63.5" cy="43.5" r="1.5" fill="#ffffff"/>
+          <!-- Rounded Dog Nose & Smile -->
+          <rect x="43" y="54" width="14" height="9" rx="4.5" fill="#1e293b"/>
+          <path d="M41,69 Q50,76 59,69" fill="none" stroke="#075985" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+      `
+    };
+
+    /* ==========================================================================
+       2. WINNING LINES & GAME STATE
+       All eight possible 3-in-a-row combinations on a 0..8 indexed 3x3 board.
+       ========================================================================== */
+    const WINNING_LINES = [
+      [0, 1, 2], // Top horizontal row
+      [3, 4, 5], // Middle horizontal row
+      [6, 7, 8], // Bottom horizontal row
+      [0, 3, 6], // Left vertical column
+      [1, 4, 7], // Middle vertical column
+      [2, 5, 8], // Right vertical column
+      [0, 4, 8], // Top-left to bottom-right diagonal
+      [2, 4, 6]  // Top-right to bottom-left diagonal
+    ];
+
+    // Central reactive state for the current game session
+    const gameState = {
+      board: Array(9).fill(null), // Each slot holds null, "cat", or "dog"
+      mode: "easy",               // "easy", "hard", or "friend"
+      humanPiece: "cat",          // Which symbol Player 1 / Human chose ("cat" or "dog")
+      currentTurn: "cat",         // Whose turn it currently is ("cat" or "dog")
+      gameOver: false,            // True once a player wins or all 9 squares fill
+      winningLine: null,          // Array of 3 winning indices (e.g. [0, 1, 2]) or null
+      isComputerThinking: false,  // Locks board input while AI pauses before moving
+      aiTimeoutId: null,          // Stores setTimeout ID so "New Game" cancels pending AI moves
+      focusedCellIndex: 0,        // Tracks keyboard cursor position (0..8)
+      confirmResetPending: false, // Two-step confirmation for resetting saved scores
+      confirmResetTimer: null,
+      scores: {
+        wins: 0,
+        losses: 0,
+        draws: 0
+      }
+    };
+
+    /* ==========================================================================
+       3. DOM ELEMENT REFERENCES
+       ========================================================================== */
+    const dom = {
+      appTitle: document.getElementById("app-title"),
+      appSubtitle: document.getElementById("app-subtitle"),
+      modeButtons: document.querySelectorAll("[data-mode]"),
+      pieceButtons: document.querySelectorAll("[data-piece]"),
+      btnCatIcon: document.getElementById("btn-cat-icon"),
+      btnDogIcon: document.getElementById("btn-dog-icon"),
+      btnCatLabel: document.getElementById("btn-cat-label"),
+      btnDogLabel: document.getElementById("btn-dog-label"),
+      statusBanner: document.getElementById("status-banner"),
+      statusIcon: document.getElementById("status-icon"),
+      statusText: document.getElementById("status-text"),
+      boardGrid: document.getElementById("board-grid"),
+      newGameBtn: document.getElementById("new-game-btn"),
+      resetScoreBtn: document.getElementById("reset-score-btn"),
+      scoreboardHeading: document.getElementById("scoreboard-heading"),
+      scoreWins: document.getElementById("score-wins"),
+      scoreLosses: document.getElementById("score-losses"),
+      scoreDraws: document.getElementById("score-draws"),
+      labelWins: document.getElementById("label-wins"),
+      labelLosses: document.getElementById("label-losses"),
+      labelDraws: document.getElementById("label-draws")
+    };
+
+    /* ==========================================================================
+       4. LOCALSTORAGE SCORE PERSISTENCE
+       Safely reads and saves Wins, Losses, and Draws against the computer.
+       ========================================================================== */
+    function loadScoresFromStorage() {
+      try {
+        const raw = localStorage.getItem(GAME_CONFIG.scoreboard.storageKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          gameState.scores.wins = Number(parsed.wins) || 0;
+          gameState.scores.losses = Number(parsed.losses) || 0;
+          gameState.scores.draws = Number(parsed.draws) || 0;
+        }
+      } catch (err) {
+        // Fallback gracefully if browser privacy settings block localStorage
+        console.warn("Unable to read scores from localStorage:", err);
+      }
+      renderScoreboard();
+    }
+
+    function saveScoresToStorage() {
+      try {
+        localStorage.setItem(
+          GAME_CONFIG.scoreboard.storageKey,
+          JSON.stringify(gameState.scores)
+        );
+      } catch (err) {
+        console.warn("Unable to save scores to localStorage:", err);
+      }
+    }
+
+    function renderScoreboard() {
+      dom.scoreWins.textContent = gameState.scores.wins;
+      dom.scoreLosses.textContent = gameState.scores.losses;
+      dom.scoreDraws.textContent = gameState.scores.draws;
+    }
+
+    /* ==========================================================================
+       5. BOARD INITIALIZATION & RENDERING
+       Creates the 9 semantic grid buttons once, then updates their visual SVG
+       contents, ARIA labels, and winning highlights as the game progresses.
+       ========================================================================== */
+    function buildBoardDOM() {
+      dom.boardGrid.innerHTML = "";
+
+      for (let index = 0; index < 9; index++) {
+        const row = Math.floor(index / 3) + 1;
+        const col = (index % 3) + 1;
+
+        const cellButton = document.createElement("button");
+        cellButton.type = "button";
+        cellButton.className = "board-cell";
+        cellButton.dataset.index = String(index);
+        cellButton.setAttribute("role", "gridcell");
+        // Roving tabindex: only the active keyboard cell is in the Tab order,
+        // while Arrow keys move smoothly across all 9 cells.
+        cellButton.tabIndex = index === 0 ? 0 : -1;
+        cellButton.setAttribute("aria-label", `Row ${row}, Column ${col}: Empty`);
+
+        // Handle mouse click or touch tap
+        cellButton.addEventListener("click", () => handleCellActivate(index));
+
+        // Track focus when user clicks or tabs into a square
+        cellButton.addEventListener("focus", () => {
+          updateFocusedCellIndex(index, false);
+        });
+
+        // Handle Arrow keys, Enter, and Spacebar for full keyboard playability
+        cellButton.addEventListener("keydown", (event) => handleBoardKeyDown(event, index));
+
+        dom.boardGrid.appendChild(cellButton);
+      }
+    }
+
+    /**
+     * Synchronizes the 9 DOM buttons with the current board array and win state.
+     */
+    function renderBoard() {
+      const cells = dom.boardGrid.querySelectorAll(".board-cell");
+
+      cells.forEach((cell, index) => {
+        const piece = gameState.board[index];
+        const row = Math.floor(index / 3) + 1;
+        const col = (index % 3) + 1;
+        const isWinningSquare =
+          Array.isArray(gameState.winningLine) &&
+          gameState.winningLine.includes(index);
+
+        // Reset modifier classes
+        cell.classList.remove("occupied-cat", "occupied-dog", "winning-cell");
+
+        if (piece) {
+          const pieceName = GAME_CONFIG.pieces[piece].name;
+          // Only inject SVG markup if not already rendered to preserve drop animation
+          if (cell.dataset.renderedPiece !== piece) {
+            cell.innerHTML = PIECE_SVGS[piece];
+            cell.dataset.renderedPiece = piece;
+          }
+          cell.classList.add(`occupied-${piece}`);
+          cell.setAttribute(
+            "aria-label",
+            `Row ${row}, Column ${col}: ${pieceName}${isWinningSquare ? " (Winning square)" : ""}`
+          );
+          // Once placed, a symbol cannot be moved or overwritten
+          cell.setAttribute("aria-disabled", "true");
+        } else {
+          cell.innerHTML = "";
+          delete cell.dataset.renderedPiece;
+          cell.setAttribute("aria-label", `Row ${row}, Column ${col}: Empty`);
+          cell.setAttribute(
+            "aria-disabled",
+            gameState.gameOver || gameState.isComputerThinking ? "true" : "false"
+          );
+        }
+
+        if (isWinningSquare) {
+          cell.classList.add("winning-cell");
+        }
+      });
+    }
+
+    /**
+     * Updates the live announcement banner with clear text and matching icon.
+     */
+    function updateStatusBanner(text, styleClass, pieceForIcon = null) {
+      dom.statusBanner.className = `status-banner ${styleClass}`;
+      dom.statusText.textContent = text;
+      dom.statusIcon.innerHTML = pieceForIcon ? PIECE_SVGS[pieceForIcon] : "";
+    }
+
+    /* ==========================================================================
+       6. KEYBOARD NAVIGATION (ARROW KEYS + ENTER / SPACE)
+       Allows a player to play the entire game using only the keyboard—whether
+       focus is already inside the 3x3 grid or anywhere else on the page.
+       ========================================================================== */
+    function updateFocusedCellIndex(newIndex, moveDomFocus = true) {
+      const cells = dom.boardGrid.querySelectorAll(".board-cell");
+      if (!cells[newIndex]) return;
+
+      cells.forEach((cell, idx) => {
+        cell.tabIndex = idx === newIndex ? 0 : -1;
+        cell.classList.toggle("keyboard-selected", idx === newIndex);
+      });
+
+      gameState.focusedCellIndex = newIndex;
+      if (moveDomFocus) {
+        cells[newIndex].focus();
+      }
+    }
+
+    /**
+     * Computes the next grid index (0..8) when an Arrow key is pressed,
+     * wrapping smoothly across rows and columns.
+     */
+    function getNextGridIndex(currentIndex, key) {
+      const row = Math.floor(currentIndex / 3);
+      const col = currentIndex % 3;
+
+      switch (key) {
+        case "ArrowUp":
+          return ((row + 2) % 3) * 3 + col;
+        case "ArrowDown":
+          return ((row + 1) % 3) * 3 + col;
+        case "ArrowLeft":
+          return row * 3 + ((col + 2) % 3);
+        case "ArrowRight":
+          return row * 3 + ((col + 1) % 3);
+        default:
+          return null;
+      }
+    }
+
+    /**
+     * Handles Arrow keys, Enter, and Spacebar directly on a board square.
+     */
+    function handleBoardKeyDown(event, currentIndex) {
+      const targetIndex = getNextGridIndex(currentIndex, event.key);
+      if (targetIndex !== null) {
+        event.preventDefault();
+        event.stopPropagation();
+        updateFocusedCellIndex(targetIndex, true);
+        return;
+      }
+
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        event.stopPropagation();
+        handleCellActivate(currentIndex);
+      }
+    }
+
+    /**
+     * Global keyboard listener so pressing Arrow keys anywhere on the page
+     * immediately jumps focus into the 3x3 game board and moves the selection,
+     * and pressing Enter/Space when outside a button places a piece on the
+     * currently selected square.
+     */
+    function handleGlobalKeyDown(event) {
+      const activeEl = document.activeElement;
+      const isInsideBoard = activeEl && dom.boardGrid.contains(activeEl);
+      if (isInsideBoard) return;
+
+      const isArrowKey = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key);
+      if (isArrowKey) {
+        event.preventDefault();
+        // If no square was focused yet, focus the current square first; otherwise move
+        const targetIndex = getNextGridIndex(gameState.focusedCellIndex, event.key);
+        updateFocusedCellIndex(targetIndex !== null ? targetIndex : gameState.focusedCellIndex, true);
+        return;
+      }
+
+      // Allow Spacebar or Enter to place a piece on the selected square if focus
+      // is not currently on another interactive button (like New Game or Mode).
+      const isButtonFocused = activeEl && activeEl.tagName === "BUTTON";
+      if (!isButtonFocused && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        updateFocusedCellIndex(gameState.focusedCellIndex, true);
+        handleCellActivate(gameState.focusedCellIndex);
+      }
+    }
+
+    /* ==========================================================================
+       7. CORE GAMEPLAY & WIN/DRAW EVALUATION
+       ========================================================================== */
+    function getOpponentPiece(piece) {
+      return piece === "cat" ? "dog" : "cat";
+    }
+
+    /**
+     * Checks a given 9-element board array for a winner or a draw.
+     * Returns { winner: "cat"|"dog", line: [a,b,c] }, { winner: "draw", line: null }, or null.
+     */
+    function evaluateBoard(boardArray) {
+      for (const line of WINNING_LINES) {
+        const [a, b, c] = line;
+        if (
+          boardArray[a] &&
+          boardArray[a] === boardArray[b] &&
+          boardArray[a] === boardArray[c]
+        ) {
+          return { winner: boardArray[a], line };
+        }
+      }
+
+      if (boardArray.every((cell) => cell !== null)) {
+        return { winner: "draw", line: null };
+      }
+
+      return null;
+    }
+
+    /**
+     * Handles a player clicking, tapping, or pressing Enter/Space on a square.
+     */
+    function handleCellActivate(index) {
+      // Ignore input if the game has ended, AI is taking its turn, or square is taken
+      if (
+        gameState.gameOver ||
+        gameState.isComputerThinking ||
+        gameState.board[index] !== null
+      ) {
+        return;
+      }
+
+      // In vs. Computer modes, ensure human can only move on their own piece's turn
+      if (
+        gameState.mode !== "friend" &&
+        gameState.currentTurn !== gameState.humanPiece
+      ) {
+        return;
+      }
+
+      placePiece(index, gameState.currentTurn);
+    }
+
+    /**
+     * Places a piece on the board, checks for win/draw, and advances the turn.
+     */
+    function placePiece(index, piece) {
+      gameState.board[index] = piece;
+      const outcome = evaluateBoard(gameState.board);
+
+      if (outcome) {
+        finishGame(outcome);
+        return;
+      }
+
+      // Switch to the other player's symbol
+      gameState.currentTurn = getOpponentPiece(piece);
+      renderBoard();
+
+      const nextPieceName = GAME_CONFIG.pieces[gameState.currentTurn].name;
+
+      if (gameState.mode === "friend") {
+        updateStatusBanner(
+          GAME_CONFIG.messages.friendTurn(nextPieceName),
+          `turn-${gameState.currentTurn}`,
+          gameState.currentTurn
+        );
+      } else if (gameState.currentTurn === gameState.humanPiece) {
+        updateStatusBanner(
+          GAME_CONFIG.messages.yourTurn(nextPieceName),
+          `turn-${gameState.currentTurn}`,
+          gameState.currentTurn
+        );
+      } else {
+        // Trigger the computer's turn after a brief, natural pause
+        triggerComputerTurn();
+      }
+    }
+
+    /**
+     * Concludes the round, highlights any winning row, and updates the scoreboard.
+     */
+    function finishGame(outcome) {
+      gameState.gameOver = true;
+      gameState.isComputerThinking = false;
+      gameState.winningLine = outcome.line;
+      renderBoard();
+
+      if (outcome.winner === "draw") {
+        updateStatusBanner(GAME_CONFIG.messages.draw, "game-draw", null);
+        if (gameState.mode !== "friend") {
+          gameState.scores.draws += 1;
+          saveScoresToStorage();
+          renderScoreboard();
+        }
+        return;
+      }
+
+      const winnerName = GAME_CONFIG.pieces[outcome.winner].name;
+
+      if (gameState.mode === "friend") {
+        updateStatusBanner(
+          GAME_CONFIG.messages.friendWins(winnerName),
+          "game-win",
+          outcome.winner
+        );
+      } else if (outcome.winner === gameState.humanPiece) {
+        updateStatusBanner(
+          GAME_CONFIG.messages.youWin(winnerName),
+          "game-win",
+          outcome.winner
+        );
+        gameState.scores.wins += 1;
+        saveScoresToStorage();
+        renderScoreboard();
+      } else {
+        updateStatusBanner(
+          GAME_CONFIG.messages.computerWins(winnerName),
+          "game-win",
+          outcome.winner
+        );
+        gameState.scores.losses += 1;
+        saveScoresToStorage();
+        renderScoreboard();
+      }
+    }
+
+    /* ==========================================================================
+       8. COMPUTER OPPONENT AI (EASY & HARD MINIMAX)
+       ========================================================================== */
+    function triggerComputerTurn() {
+      const aiPiece = getOpponentPiece(gameState.humanPiece);
+      const aiName = GAME_CONFIG.pieces[aiPiece].name;
+
+      gameState.isComputerThinking = true;
+      renderBoard();
+      updateStatusBanner(
+        GAME_CONFIG.messages.computerThinking(aiName),
+        `turn-${aiPiece}`,
+        aiPiece
+      );
+
+      // Pause briefly so the player can clearly see their own move land first
+      gameState.aiTimeoutId = window.setTimeout(() => {
+        gameState.aiTimeoutId = null;
+        if (gameState.gameOver) return;
+
+        const chosenIndex =
+          gameState.mode === "hard"
+            ? getBestMoveMinimax(gameState.board, aiPiece)
+            : getEasyMove(gameState.board, aiPiece);
+
+        gameState.isComputerThinking = false;
+        if (chosenIndex !== null && chosenIndex !== undefined) {
+          placePiece(chosenIndex, aiPiece);
+        }
+      }, GAME_CONFIG.timings.computerMoveDelayMs);
+    }
+
+    /**
+     * Returns an array of empty board indices (0..8).
+     */
+    function getAvailableMoves(boardArray) {
+      const moves = [];
+      for (let i = 0; i < boardArray.length; i++) {
+        if (boardArray[i] === null) moves.push(i);
+      }
+      return moves;
+    }
+
+    /**
+     * Easy AI: Plays casually and makes frequent mistakes so beginners can win,
+     * occasionally taking an immediate win or block (~35% of the time) and
+     * otherwise picking a random open square.
+     */
+    function getEasyMove(boardArray, aiPiece) {
+      const available = getAvailableMoves(boardArray);
+      if (available.length === 0) return null;
+
+      const humanPiece = getOpponentPiece(aiPiece);
+
+      // 35% chance to notice an immediate winning move or immediate block
+      if (Math.random() < 0.35) {
+        // 1. Check if AI can win right now
+        for (const idx of available) {
+          const copy = boardArray.slice();
+          copy[idx] = aiPiece;
+          if (evaluateBoard(copy)?.winner === aiPiece) return idx;
+        }
+        // 2. Check if human is about to win and block them
+        for (const idx of available) {
+          const copy = boardArray.slice();
+          copy[idx] = humanPiece;
+          if (evaluateBoard(copy)?.winner === humanPiece) return idx;
+        }
+      }
+
+      // Otherwise pick a random open square
+      const randomIdx = Math.floor(Math.random() * available.length);
+      return available[randomIdx];
+    }
+
+    /**
+     * Hard AI: Uses the Minimax algorithm to look ahead through all future
+     * turns, choosing the optimal move that wins fastest or forces a draw.
+     */
+    function getBestMoveMinimax(boardArray, aiPiece) {
+      const available = getAvailableMoves(boardArray);
+      if (available.length === 0) return null;
+
+      // Speed optimization for the very first move on an empty board
+      if (available.length === 9) {
+        const openingChoices = [4, 0, 2, 6, 8];
+        return openingChoices[Math.floor(Math.random() * openingChoices.length)];
+      }
+
+      const humanPiece = getOpponentPiece(aiPiece);
+      let bestScore = -Infinity;
+      let bestMoves = [];
+
+      for (const idx of available) {
+        const nextBoard = boardArray.slice();
+        nextBoard[idx] = aiPiece;
+        const score = minimax(nextBoard, 0, false, aiPiece, humanPiece);
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestMoves = [idx];
+        } else if (score === bestScore) {
+          bestMoves.push(idx);
+        }
+      }
+
+      // If multiple moves tie for optimal score, pick one at random for variety
+      return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+    }
+
+    function minimax(boardArray, depth, isMaximizing, aiPiece, humanPiece) {
+      const result = evaluateBoard(boardArray);
+      if (result) {
+        if (result.winner === aiPiece) return 10 - depth;
+        if (result.winner === humanPiece) return depth - 10;
+        return 0; // Draw
+      }
+
+      const available = getAvailableMoves(boardArray);
+
+      if (isMaximizing) {
+        let maxEval = -Infinity;
+        for (const idx of available) {
+          boardArray[idx] = aiPiece;
+          const evaluation = minimax(boardArray, depth + 1, false, aiPiece, humanPiece);
+          boardArray[idx] = null;
+          if (evaluation > maxEval) maxEval = evaluation;
+        }
+        return maxEval;
+      } else {
+        let minEval = Infinity;
+        for (const idx of available) {
+          boardArray[idx] = humanPiece;
+          const evaluation = minimax(boardArray, depth + 1, true, aiPiece, humanPiece);
+          boardArray[idx] = null;
+          if (evaluation < minEval) minEval = evaluation;
+        }
+        return minEval;
+      }
+    }
+
+    /* ==========================================================================
+       9. NEW GAME, MODE SWITCHING & PIECE SELECTION
+       ========================================================================== */
+    function startNewGame() {
+      // Cancel any pending computer move timer
+      if (gameState.aiTimeoutId !== null) {
+        clearTimeout(gameState.aiTimeoutId);
+        gameState.aiTimeoutId = null;
+      }
+
+      gameState.board = Array(9).fill(null);
+      gameState.gameOver = false;
+      gameState.winningLine = null;
+      gameState.isComputerThinking = false;
+
+      // Cat always starts first in Friend mode; in AI mode, Human starts first
+      // with their chosen symbol so they immediately get to place their piece.
+      gameState.currentTurn =
+        gameState.mode === "friend" ? "cat" : gameState.humanPiece;
+
+      renderBoard();
+      updateFocusedCellIndex(gameState.focusedCellIndex, false);
+
+      const startingPieceName = GAME_CONFIG.pieces[gameState.currentTurn].name;
+      if (gameState.mode === "friend") {
+        updateStatusBanner(
+          GAME_CONFIG.messages.friendTurn(startingPieceName),
+          `turn-${gameState.currentTurn}`,
+          gameState.currentTurn
+        );
+      } else {
+        updateStatusBanner(
+          GAME_CONFIG.messages.yourTurn(startingPieceName),
+          `turn-${gameState.currentTurn}`,
+          gameState.currentTurn
+        );
+      }
+    }
+
+    function setGameMode(newMode) {
+      if (gameState.mode === newMode) return;
+      gameState.mode = newMode;
+
+      dom.modeButtons.forEach((btn) => {
+        btn.setAttribute("aria-pressed", String(btn.dataset.mode === newMode));
+      });
+
+      // Update label for piece selector depending on Friend vs. Computer mode
+      const pieceGroupLabel = document.getElementById("piece-group-label");
+      pieceGroupLabel.textContent =
+        newMode === "friend" ? "Player 1 Symbol" : "Your Symbol";
+
+      startNewGame();
+    }
+
+    function setHumanPiece(newPiece) {
+      if (gameState.humanPiece === newPiece) return;
+      gameState.humanPiece = newPiece;
+
+      dom.pieceButtons.forEach((btn) => {
+        btn.setAttribute("aria-pressed", String(btn.dataset.piece === newPiece));
+      });
+
+      startNewGame();
+    }
+
+    /**
+     * Two-step score reset without browser confirm() popups.
+     */
+    function handleResetScoreClick() {
+      if (!gameState.confirmResetPending) {
+        gameState.confirmResetPending = true;
+        dom.resetScoreBtn.textContent = GAME_CONFIG.buttons.resetScoreConfirm;
+
+        gameState.confirmResetTimer = window.setTimeout(() => {
+          gameState.confirmResetPending = false;
+          dom.resetScoreBtn.textContent = GAME_CONFIG.buttons.resetScore;
+        }, GAME_CONFIG.timings.resetConfirmTimeoutMs);
+        return;
+      }
+
+      // Second click confirms the reset
+      clearTimeout(gameState.confirmResetTimer);
+      gameState.confirmResetPending = false;
+      dom.resetScoreBtn.textContent = GAME_CONFIG.buttons.resetScore;
+
+      gameState.scores = { wins: 0, losses: 0, draws: 0 };
+      saveScoresToStorage();
+      renderScoreboard();
+    }
+
+    /* ==========================================================================
+       10. INITIALIZE APP ON LOAD
+       ========================================================================== */
+    function initApp() {
+      // Populate customizable labels from GAME_CONFIG
+      dom.appTitle.textContent = GAME_CONFIG.title;
+      dom.appSubtitle.textContent = GAME_CONFIG.subtitle;
+      dom.btnCatIcon.innerHTML = PIECE_SVGS.cat;
+      dom.btnDogIcon.innerHTML = PIECE_SVGS.dog;
+      dom.btnCatLabel.textContent = GAME_CONFIG.pieces.cat.name;
+      dom.btnDogLabel.textContent = GAME_CONFIG.pieces.dog.name;
+      dom.newGameBtn.textContent = GAME_CONFIG.buttons.newGame;
+      dom.resetScoreBtn.textContent = GAME_CONFIG.buttons.resetScore;
+      dom.scoreboardHeading.textContent = GAME_CONFIG.scoreboard.heading;
+      dom.labelWins.textContent = GAME_CONFIG.scoreboard.winsLabel;
+      dom.labelLosses.textContent = GAME_CONFIG.scoreboard.lossesLabel;
+      dom.labelDraws.textContent = GAME_CONFIG.scoreboard.drawsLabel;
+
+      dom.modeButtons.forEach((btn) => {
+        const modeKey = btn.dataset.mode;
+        if (GAME_CONFIG.modes[modeKey]) {
+          btn.textContent = GAME_CONFIG.modes[modeKey];
+        }
+        btn.addEventListener("click", () => setGameMode(modeKey));
+      });
+
+      dom.pieceButtons.forEach((btn) => {
+        btn.addEventListener("click", () => setHumanPiece(btn.dataset.piece));
+      });
+
+      dom.newGameBtn.addEventListener("click", startNewGame);
+      dom.resetScoreBtn.addEventListener("click", handleResetScoreClick);
+      document.addEventListener("keydown", handleGlobalKeyDown);
+
+      buildBoardDOM();
+      loadScoresFromStorage();
+      startNewGame();
+      updateFocusedCellIndex(0, true);
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
