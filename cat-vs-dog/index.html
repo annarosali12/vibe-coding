@@ -1,5 +1,5 @@
 <!--
-  // v1.1 - enhanced full-page keyboard navigation (arrow keys + Enter/Spacebar)
+  // v1.2 - added named computer opponent ("Pip") with friendly personality comments beside the board & screen reader announcements
   // Project: Cat vs. Dog Three-in-a-Row Board Game
   // Libraries Used: None (0 external libraries, 0 external network requests).
   // Built with pure semantic HTML5, modern responsive CSS, and Vanilla JavaScript
@@ -103,7 +103,7 @@
        ========================================================================== */
     .game-wrapper {
       width: 100%;
-      max-width: 540px;
+      max-width: 720px;
       background: var(--card-bg);
       border: 1px solid var(--card-border);
       border-radius: var(--radius-lg);
@@ -272,12 +272,28 @@
     }
 
     /* ==========================================================================
-       6. 3x3 BOARD GRID & CELLS
+       6. 3x3 BOARD GRID, CELLS & COMPUTER COMPANION PANEL BESIDE BOARD
        ========================================================================== */
+    .board-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.1rem;
+      width: 100%;
+    }
+
+    @media (min-width: 640px) {
+      .board-stage {
+        flex-direction: row;
+        align-items: center;
+      }
+    }
+
     .board-container {
       width: 100%;
-      max-width: 390px;
-      margin: 0 auto;
+      max-width: 370px;
+      flex: 1 1 340px;
     }
 
     .board-grid {
@@ -373,6 +389,107 @@
         opacity: 1;
         transform: scale(1);
       }
+    }
+
+    /* Computer Opponent Personality Card (Positioned Beside the Board) */
+    .companion-panel {
+      width: 100%;
+      max-width: 370px;
+      background: #f8fafc;
+      border: 2px solid var(--card-border);
+      border-radius: var(--radius-lg);
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    @media (min-width: 640px) {
+      .companion-panel {
+        width: 235px;
+        max-width: 235px;
+        flex: 0 0 235px;
+        min-height: 235px;
+        justify-content: center;
+      }
+    }
+
+    .companion-panel.piece-cat {
+      background: #fffbeb;
+      border-color: #fcd34d;
+    }
+
+    .companion-panel.piece-dog {
+      background: #f0f9ff;
+      border-color: #7dd3fc;
+    }
+
+    .companion-header {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .companion-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid var(--card-border);
+      padding: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .companion-panel.piece-cat .companion-avatar {
+      border-color: var(--cat-border);
+    }
+
+    .companion-panel.piece-dog .companion-avatar {
+      border-color: var(--dog-border);
+    }
+
+    .companion-identity {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .companion-name {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .companion-role {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .companion-bubble {
+      position: relative;
+      background: #ffffff;
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-md);
+      padding: 0.75rem 0.85rem;
+      font-size: 0.92rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      line-height: 1.45;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      animation: bubbleFade 0.22s ease-out;
+    }
+
+    @keyframes bubbleFade {
+      0% { opacity: 0.4; transform: translateY(3px); }
+      100% { opacity: 1; transform: translateY(0); }
     }
 
     /* ==========================================================================
@@ -507,7 +624,8 @@
       .piece-svg,
       .board-cell.winning-cell,
       .board-cell,
-      .status-banner {
+      .status-banner,
+      .companion-bubble {
         animation: none !important;
         transition: none !important;
       }
@@ -554,12 +672,34 @@
       <span id="status-text">Your Turn (Cat)</span>
     </div>
 
-    <!-- 3x3 Square Board Grid -->
-    <section class="board-container" aria-label="Game Board">
-      <div id="board-grid" class="board-grid" role="grid" aria-label="Three by three Cat and Dog board">
-        <!-- 9 interactive cells are rendered dynamically by JavaScript -->
-      </div>
-    </section>
+    <!-- 3x3 Square Board Grid & Computer Companion Panel Side-by-Side -->
+    <div class="board-stage">
+      <section class="board-container" aria-label="Game Board">
+        <div id="board-grid" class="board-grid" role="grid" aria-label="Three by three Cat and Dog board">
+          <!-- 9 interactive cells are rendered dynamically by JavaScript -->
+        </div>
+      </section>
+
+      <!-- Computer Player Personality Speech-Bubble Card -->
+      <aside id="companion-panel" class="companion-panel piece-dog" aria-label="Computer opponent chat">
+        <div class="companion-header">
+          <div id="companion-avatar" class="companion-avatar" aria-hidden="true"></div>
+          <div class="companion-identity">
+            <span id="companion-name" class="companion-name">Pip</span>
+            <span id="companion-role" class="companion-role">Friendly Bot • Dog</span>
+          </div>
+        </div>
+        <div
+          id="companion-bubble"
+          class="companion-bubble"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          Hi! I'm Pip. Make your first move whenever you're ready!
+        </div>
+      </aside>
+    </div>
 
     <!-- Primary Game Action Buttons -->
     <div class="actions-row">
@@ -597,8 +737,9 @@
   <script>
     /* ==========================================================================
        TEACHER / EDITOR CONFIGURATION OBJECT
-       Update titles, piece names, status messages, AI delay, or storage keys
-       right here without needing to touch any game logic below.
+       Update titles, piece names, computer opponent name & personality comments,
+       status messages, AI delay, or storage keys right here without touching
+       any game logic below.
        ========================================================================== */
     const GAME_CONFIG = {
       title: "Cat vs. Dog",
@@ -612,13 +753,51 @@
         hard: "Hard AI",
         friend: "Friend"
       },
+      // Named computer player & friendly personality dialogue
+      computerPersonality: {
+        name: "Pip",
+        roleTagline: "Friendly Bot",
+        friendModeTitle: "Pass & Play",
+        friendModeRole: "2 Players • Same Screen",
+        friendModeComment: "Take turns placing Cat and Dog faces! May the best strategist win.",
+        // Probability (0.0 to 1.0) that Pip shares a comment after making a move
+        moveCommentChance: 0.65,
+        greetingComments: [
+          "Hi! I'm Pip. Make your first move whenever you're ready!",
+          "Ready for a fun match! You go first—show me your best opening.",
+          "Paws and whiskers ready! Pick any square to start us off."
+        ],
+        moveComments: [
+          "Ooh, good spot! Let's see what happens if I go right here.",
+          "Hmm, tricky board! I'll try this square next.",
+          "Nice strategy! Here's my counter-move.",
+          "I like the look of this spot—your turn!",
+          "Keeping me on my toes! Let's try this one.",
+          "Plotting three in a row... over to you!"
+        ],
+        winComments: [
+          "Woohoo, three in a row! Thanks for such a fun game—want a rematch?",
+          "Got three in a line! You played great—let's play again!",
+          "Yay, I connected three! Ready for another round whenever you are."
+        ],
+        loseComments: [
+          "Whoa, three in a row! Well played—you totally outsmarted me!",
+          "Amazing move! Congrats on the win—you earned it!",
+          "You beat me fair and square! That was a super sharp finish."
+        ],
+        drawComments: [
+          "A tie! We blocked each other at every turn—great defense!",
+          "All nine squares full and nobody blinked! Shall we break the tie?",
+          "Evenly matched! Neither of us gave an inch on that board."
+        ]
+      },
       buttons: {
         newGame: "New Game",
         resetScore: "Reset Score",
         resetScoreConfirm: "Confirm Reset?"
       },
       scoreboard: {
-        heading: "Scoreboard vs. Computer",
+        heading: "Scoreboard vs. Pip",
         winsLabel: "Wins",
         lossesLabel: "Losses",
         drawsLabel: "Draws",
@@ -627,9 +806,9 @@
       messages: {
         yourTurn: (pieceName) => `Your Turn (${pieceName})`,
         friendTurn: (pieceName) => `${pieceName}'s Turn`,
-        computerThinking: (pieceName) => `Computer (${pieceName}) is thinking...`,
+        computerThinking: (aiName, pieceName) => `${aiName} (${pieceName}) is thinking...`,
         youWin: (pieceName) => `You Win! (${pieceName})`,
-        computerWins: (pieceName) => `Computer Wins! (${pieceName})`,
+        computerWins: (aiName, pieceName) => `${aiName} Wins! (${pieceName})`,
         friendWins: (pieceName) => `${pieceName} Wins!`,
         draw: "It's a Draw! Nobody got three in a row."
       },
@@ -723,6 +902,7 @@
       focusedCellIndex: 0,        // Tracks keyboard cursor position (0..8)
       confirmResetPending: false, // Two-step confirmation for resetting saved scores
       confirmResetTimer: null,
+      lastCommentText: "",        // Avoids repeating the exact same line twice in a row
       scores: {
         wins: 0,
         losses: 0,
@@ -746,6 +926,11 @@
       statusIcon: document.getElementById("status-icon"),
       statusText: document.getElementById("status-text"),
       boardGrid: document.getElementById("board-grid"),
+      companionPanel: document.getElementById("companion-panel"),
+      companionAvatar: document.getElementById("companion-avatar"),
+      companionName: document.getElementById("companion-name"),
+      companionRole: document.getElementById("companion-role"),
+      companionBubble: document.getElementById("companion-bubble"),
       newGameBtn: document.getElementById("new-game-btn"),
       resetScoreBtn: document.getElementById("reset-score-btn"),
       scoreboardHeading: document.getElementById("scoreboard-heading"),
@@ -885,6 +1070,64 @@
       dom.statusBanner.className = `status-banner ${styleClass}`;
       dom.statusText.textContent = text;
       dom.statusIcon.innerHTML = pieceForIcon ? PIECE_SVGS[pieceForIcon] : "";
+    }
+
+    /**
+     * Picks a random line from a comment list without repeating the previous line.
+     */
+    function pickFreshComment(commentList) {
+      if (!Array.isArray(commentList) || commentList.length === 0) return "";
+      if (commentList.length === 1) return commentList[0];
+
+      let candidate = commentList[Math.floor(Math.random() * commentList.length)];
+      if (candidate === gameState.lastCommentText) {
+        const alternatives = commentList.filter((line) => line !== gameState.lastCommentText);
+        candidate = alternatives[Math.floor(Math.random() * alternatives.length)];
+      }
+      gameState.lastCommentText = candidate;
+      return candidate;
+    }
+
+    /**
+     * Updates the companion panel beside the board with Pip's avatar, role,
+     * and spoken comment, and triggers a polite screen-reader announcement.
+     */
+    function updateCompanionPanel(newCommentText = null) {
+      const personality = GAME_CONFIG.computerPersonality;
+
+      if (gameState.mode === "friend") {
+        dom.companionPanel.className = "companion-panel";
+        dom.companionAvatar.innerHTML = PIECE_SVGS[gameState.currentTurn];
+        dom.companionName.textContent = personality.friendModeTitle;
+        dom.companionRole.textContent = personality.friendModeRole;
+        dom.companionPanel.setAttribute("aria-label", personality.friendModeTitle);
+
+        const friendLine = newCommentText || personality.friendModeComment;
+        if (dom.companionBubble.textContent !== friendLine) {
+          dom.companionBubble.textContent = friendLine;
+        }
+        return;
+      }
+
+      const aiPiece = getOpponentPiece(gameState.humanPiece);
+      const aiPieceName = GAME_CONFIG.pieces[aiPiece].name;
+
+      dom.companionPanel.className = `companion-panel piece-${aiPiece}`;
+      dom.companionAvatar.innerHTML = PIECE_SVGS[aiPiece];
+      dom.companionName.textContent = personality.name;
+      dom.companionRole.textContent = `${personality.roleTagline} • ${aiPieceName}`;
+      dom.companionPanel.setAttribute(
+        "aria-label",
+        `${personality.name}, computer opponent playing as ${aiPieceName}`
+      );
+
+      if (newCommentText) {
+        // Re-trigger subtle bubble animation and ensure screen readers announce the new line
+        dom.companionBubble.style.animation = "none";
+        void dom.companionBubble.offsetWidth;
+        dom.companionBubble.style.animation = "";
+        dom.companionBubble.textContent = `${personality.name} says: "${newCommentText}"`;
+      }
     }
 
     /* ==========================================================================
@@ -1035,13 +1278,21 @@
     /**
      * Places a piece on the board, checks for win/draw, and advances the turn.
      */
-    function placePiece(index, piece) {
+    function placePiece(index, piece, isComputerMove = false) {
       gameState.board[index] = piece;
       const outcome = evaluateBoard(gameState.board);
 
       if (outcome) {
         finishGame(outcome);
         return;
+      }
+
+      // After some of the computer's moves, share a short friendly comment
+      if (isComputerMove && gameState.mode !== "friend") {
+        if (Math.random() < GAME_CONFIG.computerPersonality.moveCommentChance) {
+          const comment = pickFreshComment(GAME_CONFIG.computerPersonality.moveComments);
+          updateCompanionPanel(comment);
+        }
       }
 
       // Switch to the other player's symbol
@@ -1051,6 +1302,7 @@
       const nextPieceName = GAME_CONFIG.pieces[gameState.currentTurn].name;
 
       if (gameState.mode === "friend") {
+        updateCompanionPanel();
         updateStatusBanner(
           GAME_CONFIG.messages.friendTurn(nextPieceName),
           `turn-${gameState.currentTurn}`,
@@ -1077,12 +1329,17 @@
       gameState.winningLine = outcome.line;
       renderBoard();
 
+      const aiName = GAME_CONFIG.computerPersonality.name;
+
       if (outcome.winner === "draw") {
         updateStatusBanner(GAME_CONFIG.messages.draw, "game-draw", null);
         if (gameState.mode !== "friend") {
           gameState.scores.draws += 1;
           saveScoresToStorage();
           renderScoreboard();
+          updateCompanionPanel(pickFreshComment(GAME_CONFIG.computerPersonality.drawComments));
+        } else {
+          updateCompanionPanel("All nine squares filled—that's a tie! Hit New Game for a rematch.");
         }
         return;
       }
@@ -1095,6 +1352,7 @@
           "game-win",
           outcome.winner
         );
+        updateCompanionPanel(`Congratulations to ${winnerName} for connecting three in a row!`);
       } else if (outcome.winner === gameState.humanPiece) {
         updateStatusBanner(
           GAME_CONFIG.messages.youWin(winnerName),
@@ -1104,15 +1362,17 @@
         gameState.scores.wins += 1;
         saveScoresToStorage();
         renderScoreboard();
+        updateCompanionPanel(pickFreshComment(GAME_CONFIG.computerPersonality.loseComments));
       } else {
         updateStatusBanner(
-          GAME_CONFIG.messages.computerWins(winnerName),
+          GAME_CONFIG.messages.computerWins(aiName, winnerName),
           "game-win",
           outcome.winner
         );
         gameState.scores.losses += 1;
         saveScoresToStorage();
         renderScoreboard();
+        updateCompanionPanel(pickFreshComment(GAME_CONFIG.computerPersonality.winComments));
       }
     }
 
@@ -1121,12 +1381,13 @@
        ========================================================================== */
     function triggerComputerTurn() {
       const aiPiece = getOpponentPiece(gameState.humanPiece);
-      const aiName = GAME_CONFIG.pieces[aiPiece].name;
+      const aiPieceName = GAME_CONFIG.pieces[aiPiece].name;
+      const aiName = GAME_CONFIG.computerPersonality.name;
 
       gameState.isComputerThinking = true;
       renderBoard();
       updateStatusBanner(
-        GAME_CONFIG.messages.computerThinking(aiName),
+        GAME_CONFIG.messages.computerThinking(aiName, aiPieceName),
         `turn-${aiPiece}`,
         aiPiece
       );
@@ -1143,7 +1404,7 @@
 
         gameState.isComputerThinking = false;
         if (chosenIndex !== null && chosenIndex !== undefined) {
-          placePiece(chosenIndex, aiPiece);
+          placePiece(chosenIndex, aiPiece, true);
         }
       }, GAME_CONFIG.timings.computerMoveDelayMs);
     }
@@ -1287,11 +1548,15 @@
           `turn-${gameState.currentTurn}`,
           gameState.currentTurn
         );
+        updateCompanionPanel();
       } else {
         updateStatusBanner(
           GAME_CONFIG.messages.yourTurn(startingPieceName),
           `turn-${gameState.currentTurn}`,
           gameState.currentTurn
+        );
+        updateCompanionPanel(
+          pickFreshComment(GAME_CONFIG.computerPersonality.greetingComments)
         );
       }
     }
@@ -1365,6 +1630,7 @@
       dom.labelWins.textContent = GAME_CONFIG.scoreboard.winsLabel;
       dom.labelLosses.textContent = GAME_CONFIG.scoreboard.lossesLabel;
       dom.labelDraws.textContent = GAME_CONFIG.scoreboard.drawsLabel;
+      dom.companionName.textContent = GAME_CONFIG.computerPersonality.name;
 
       dom.modeButtons.forEach((btn) => {
         const modeKey = btn.dataset.mode;
