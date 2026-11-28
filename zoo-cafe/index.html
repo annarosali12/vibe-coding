@@ -1,0 +1,2161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>The After Hours Zoo Café: Sneak Treats to Animals big and small before sunrise!</title>
+  <!--
+    ============================================================================
+    THE AFTER HOURS ZOO CAFÉ
+    Version: v1.0 - Initial complete build
+    External Libraries Used:
+      - canvas-confetti v1.9.3
+        Source: https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js
+        Purpose: Celebratory sunrise confetti burst when the player feeds all animals before morning.
+    Architecture:
+      - 100% self-contained single HTML file (HTML5 Canvas + Vanilla JS + CSS + Web Audio API).
+      - No build tools, no external image URLs, no data sent to any server.
+      - All game tuning numbers, speeds, lives, levels, and teacher-editable word lists
+        are stored in the GAME_SETTINGS object at the very top of the <script> section.
+    ============================================================================
+  -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    /* ==========================================================================
+       1. CSS VARIABLES & RESET
+       ========================================================================== */
+    :root {
+      --bg-night: #0c1428;
+      --panel-bg: rgba(16, 25, 48, 0.92);
+      --panel-border: rgba(255, 216, 117, 0.35);
+      --gold: #ffd875;
+      --gold-dark: #e5a93b;
+      --mint: #4ade80;
+      --coral: #fb7185;
+      --danger: #ef4444;
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+      --btn-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-night);
+      color: var(--text-main);
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    /* ==========================================================================
+       2. MAIN APP LAYOUT (FULL VIEWPORT RESPONSIVE SHELL)
+       ========================================================================== */
+    #app-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Top HUD Bar */
+    #top-hud {
+      position: relative;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 14px;
+      background: linear-gradient(180deg, rgba(10, 16, 34, 0.96) 0%, rgba(16, 26, 52, 0.88) 100%);
+      border-bottom: 2px solid var(--panel-border);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .hud-pill .label {
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .hud-pill .value {
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Sunrise Progress Meter */
+    #sunrise-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      padding: 4px 12px;
+    }
+
+    #sunrise-track {
+      width: clamp(80px, 14vw, 170px);
+      height: 12px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      position: relative;
+    }
+
+    #sunrise-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #6366f1 0%, #f59e0b 65%, #fde047 100%);
+      border-radius: 999px;
+      transition: width 0.25s linear;
+    }
+
+    #clock-display {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #fde68a;
+      min-width: 68px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Small Icon Buttons in HUD */
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text-main);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      background: rgba(255, 216, 117, 0.24);
+      border-color: var(--gold);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: translateY(2px);
+    }
+
+    /* ==========================================================================
+       3. GAME CANVAS AREA
+       ========================================================================== */
+    #canvas-wrapper {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      background: #0f1d2e;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* ==========================================================================
+       4. BOTTOM TREAT TRAY & TOUCH D-PAD CONTROLS
+       ========================================================================== */
+    #bottom-controls {
+      position: relative;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 10px 10px;
+      background: linear-gradient(0deg, rgba(10, 16, 34, 0.98) 0%, rgba(16, 26, 52, 0.92) 100%);
+      border-top: 2px solid var(--panel-border);
+    }
+
+    #treat-tray {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      width: 100%;
+      max-width: 920px;
+    }
+
+    .treat-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 64px;
+      padding: 6px 10px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #243456 0%, #17223b 100%);
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      color: var(--text-main);
+      cursor: pointer;
+      box-shadow: var(--btn-shadow);
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .treat-btn:hover, .treat-btn:focus-visible {
+      border-color: var(--gold);
+      transform: translateY(-2px);
+      outline: none;
+    }
+
+    .treat-btn:active, .treat-btn.active-toss {
+      transform: translateY(2px) scale(0.96);
+      border-color: var(--mint);
+      background: linear-gradient(180deg, #2c4c42 0%, #1a332b 100%);
+    }
+
+    .treat-key-badge {
+      position: absolute;
+      top: 3px;
+      left: 5px;
+      font-size: 0.65rem;
+      font-weight: 800;
+      color: var(--gold);
+      background: rgba(0, 0, 0, 0.45);
+      padding: 1px 5px;
+      border-radius: 6px;
+    }
+
+    .treat-emoji {
+      font-size: 1.45rem;
+      line-height: 1.2;
+    }
+
+    .treat-name {
+      font-size: 0.72rem;
+      font-weight: 700;
+      margin-top: 2px;
+      letter-spacing: 0.02em;
+    }
+
+    /* Floating On-Screen D-Pad for Mobile/Touch Users */
+    #touch-dpad {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      z-index: 18;
+      display: grid;
+      grid-template-columns: repeat(3, 46px);
+      grid-template-rows: repeat(3, 46px);
+      gap: 4px;
+      opacity: 0.82;
+    }
+
+    .dpad-btn {
+      background: rgba(15, 23, 42, 0.78);
+      border: 2px solid rgba(255, 216, 117, 0.4);
+      border-radius: 12px;
+      color: var(--gold);
+      font-size: 1.2rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    .dpad-btn:active, .dpad-btn.pressed {
+      background: rgba(255, 216, 117, 0.32);
+      transform: scale(0.94);
+    }
+
+    .dpad-empty {
+      pointer-events: none;
+    }
+
+    /* ==========================================================================
+       5. MODAL OVERLAYS (TITLE SCREEN, GUIDE, GAME OVER, VICTORY)
+       ========================================================================== */
+    .overlay-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      background: rgba(7, 12, 26, 0.84);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    .overlay-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 680px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: linear-gradient(165deg, #162342 0%, #0f172a 100%);
+      border: 2px solid var(--gold);
+      border-radius: 24px;
+      padding: 24px 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75), 0 0 30px rgba(255, 216, 117, 0.16);
+      text-align: center;
+    }
+
+    .game-title {
+      font-size: clamp(1.45rem, 3.6vw, 2.25rem);
+      font-weight: 900;
+      color: var(--gold);
+      line-height: 1.18;
+      text-shadow: 0 3px 0 rgba(0, 0, 0, 0.5);
+      margin-bottom: 8px;
+    }
+
+    .game-subtitle {
+      font-size: clamp(0.95rem, 2vw, 1.12rem);
+      color: #e2e8f0;
+      margin-bottom: 16px;
+      line-height: 1.45;
+    }
+
+    /* Animal Cheat-Sheet Grid on Title Screen */
+    .animal-guide-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+      gap: 8px;
+      margin: 14px 0 18px;
+      text-align: center;
+    }
+
+    .guide-card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 10px 8px;
+    }
+
+    .guide-card .animals-icons {
+      font-size: 1.7rem;
+      margin-bottom: 4px;
+    }
+
+    .guide-card .animal-label {
+      font-weight: 800;
+      font-size: 0.85rem;
+      color: var(--gold);
+    }
+
+    .guide-card .animal-speed {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+
+    .guide-card .animal-foods {
+      font-size: 0.82rem;
+      background: rgba(0, 0, 0, 0.3);
+      padding: 4px 6px;
+      border-radius: 8px;
+      color: #fde68a;
+      font-weight: 600;
+    }
+
+    .controls-summary {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 18px;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+      text-align: left;
+    }
+
+    .controls-summary strong {
+      color: var(--gold);
+    }
+
+    .level-selector-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .level-pill-btn {
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .level-pill-btn.selected {
+      border-color: var(--gold);
+      background: rgba(255, 216, 117, 0.22);
+      color: var(--gold);
+    }
+
+    .primary-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
+      color: #1e1b08;
+      font-size: 1.15rem;
+      font-weight: 900;
+      padding: 14px 32px;
+      border: none;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #a16207, 0 12px 24px rgba(0, 0, 0, 0.45);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover, .primary-btn:focus-visible {
+      filter: brightness(1.06);
+      transform: translateY(-2px);
+      outline: 3px solid #fff;
+    }
+
+    .primary-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 #a16207;
+    }
+
+    .stats-box {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin: 16px 0 22px;
+    }
+
+    .stat-item {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 16px;
+      padding: 12px 20px;
+      min-width: 120px;
+    }
+
+    .stat-item .stat-num {
+      font-size: 1.7rem;
+      font-weight: 900;
+      color: var(--gold);
+    }
+
+    .stat-item .stat-lbl {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* Screen reader live region (visually hidden) */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Responsive adjustments for smaller screens */
+    @media (max-width: 640px) {
+      #top-hud {
+        padding: 6px 8px;
+        gap: 6px;
+      }
+      .hud-pill {
+        padding: 4px 8px;
+        font-size: 0.78rem;
+      }
+      .treat-btn {
+        min-width: 48px;
+        padding: 5px 6px;
+      }
+      .treat-emoji {
+        font-size: 1.25rem;
+      }
+      .treat-name {
+        font-size: 0.65rem;
+      }
+      #touch-dpad {
+        grid-template-columns: repeat(3, 42px);
+        grid-template-rows: repeat(3, 42px);
+        bottom: 10px;
+        left: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Main Application Shell -->
+  <div id="app-container" role="application" aria-label="The After Hours Zoo Café Game">
+    <!-- Live Region for Screen Reader Announcements -->
+    <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Top Heads-Up Display (HUD) -->
+    <header id="top-hud" aria-label="Game Status Bar">
+      <div class="hud-group">
+        <div class="hud-pill" aria-label="Animals Fed Score">
+          <span class="label">Fed</span>
+          <span class="value" id="hud-score">0</span>
+        </div>
+        <div class="hud-pill" aria-label="Remaining Hungry Animals">
+          <span class="label">Left</span>
+          <span class="value" id="hud-remaining">0</span>
+        </div>
+        <div class="hud-pill" aria-label="Zoo Calmness Hearts">
+          <span class="label">Calm</span>
+          <span class="value" id="hud-lives">❤️❤️❤️</span>
+        </div>
+        <div class="hud-pill" aria-label="Best High Score">
+          <span class="label">Best</span>
+          <span class="value" id="hud-highscore">0</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div id="sunrise-wrapper" aria-label="Time Until Sunrise">
+          <span aria-hidden="true">🌙</span>
+          <div id="sunrise-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="sunrise-fill"></div>
+          </div>
+          <span aria-hidden="true">🌅</span>
+          <span id="clock-display">12:00 AM</span>
+        </div>
+        <button type="button" id="btn-mute" class="icon-btn" aria-label="Toggle Sound Effects" title="Toggle Sound">🔊</button>
+        <button type="button" id="btn-help" class="icon-btn" aria-label="Open Animal Menu and Help" title="Menu & Guide">📖</button>
+      </div>
+    </header>
+
+    <!-- Interactive Zoo Canvas -->
+    <main id="canvas-wrapper">
+      <canvas id="game-canvas" aria-label="Moonlit Zoo Game Board"></canvas>
+
+      <!-- Touch D-Pad for Mobile / Tablet Navigation -->
+      <div id="touch-dpad" aria-label="Directional Movement Controls">
+        <div class="dpad-empty"></div>
+        <button type="button" class="dpad-btn" data-dir="up" aria-label="Move Cart Up">▲</button>
+        <div class="dpad-empty"></div>
+        <button type="button" class="dpad-btn" data-dir="left" aria-label="Move Cart Left">◀</button>
+        <div class="dpad-empty"></div>
+        <button type="button" class="dpad-btn" data-dir="right" aria-label="Move Cart Right">▶</button>
+        <div class="dpad-empty"></div>
+        <button type="button" class="dpad-btn" data-dir="down" aria-label="Move Cart Down">▼</button>
+        <div class="dpad-empty"></div>
+      </div>
+    </main>
+
+    <!-- Bottom Treat Selection & Toss Tray -->
+    <footer id="bottom-controls" aria-label="Treat Cart Selection Tray">
+      <div id="treat-tray" role="toolbar" aria-label="Available Zoo Treats">
+        <!-- Treat buttons are dynamically generated from GAME_SETTINGS.treats -->
+      </div>
+    </footer>
+
+    <!-- ========================================================================
+         TITLE & INSTRUCTIONS OVERLAY
+         ======================================================================== -->
+    <section id="title-overlay" class="overlay-backdrop" role="dialog" aria-modal="true" aria-labelledby="main-title">
+      <div class="modal-card">
+        <div style="font-size: 2.3rem; margin-bottom: 4px;" aria-hidden="true">🌙🛒🦁🐘🦛🦥</div>
+        <h1 id="main-title" class="game-title">The After Hours Zoo Café:<br>Sneak Treats to Animals big and small before sunrise!</h1>
+        <p class="game-subtitle">
+          Roll your midnight snack cart around the zoo pathways! Feed every approaching animal before its pink glow turns bright red—and before the clueless zookeepers open the gates at 6:00 AM!
+        </p>
+
+        <!-- Dynamic Animal Menu Guide -->
+        <div id="title-animal-guide" class="animal-guide-grid" aria-label="Animal Diet Guide"></div>
+
+        <!-- How to Play Summary -->
+        <div class="controls-summary">
+          <p><strong>🕹️ Move Cart:</strong> Use <strong>Arrow Keys / WASD</strong>, drag on the zoo map, or use the on-screen <strong>D-Pad</strong>.</p>
+          <p><strong>🧺 Toss Treats:</strong> Press keys <strong>1–7</strong> or tap a <strong>Treat Button</strong> at the bottom to toss food to the closest approaching animal (or tap an animal directly after picking a treat!).</p>
+          <p><strong>⚠️ Watch the Glow:</strong> Animals approach with a faint pink aura that turns darker red as they get hungrier. Wrong food makes them turn red and show a picture of what they want! If they get too upset, they roll on the ground crying!</p>
+        </div>
+
+        <!-- Night Shift Difficulty / Level Picker -->
+        <div class="level-selector-row" role="group" aria-label="Select Night Shift Level">
+          <span style="font-weight: 700; color: var(--gold);">Choose Shift:</span>
+          <div id="level-buttons-container" style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;"></div>
+        </div>
+
+        <button type="button" id="btn-start-game" class="primary-btn">
+          <span>Start Midnight Shift</span>
+          <span aria-hidden="true">➔</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         GAME OVER / VICTORY OVERLAY
+         ======================================================================== -->
+    <section id="end-overlay" class="overlay-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="end-title">
+      <div class="modal-card">
+        <div id="end-icon" style="font-size: 3.2rem; margin-bottom: 6px;" aria-hidden="true">🌅</div>
+        <h2 id="end-title" class="game-title">Sunrise at the Zoo!</h2>
+        <p id="end-message" class="game-subtitle">You fed all the animals before morning!</p>
+
+        <div class="stats-box">
+          <div class="stat-item">
+            <div class="stat-num" id="end-score">0</div>
+            <div class="stat-lbl">Animals Fed</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-num" id="end-highscore">0</div>
+            <div class="stat-lbl">All-Time Best</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-num" id="end-time">6:00 AM</div>
+            <div class="stat-lbl">Clock Time</div>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+          <button type="button" id="btn-play-again" class="primary-btn">
+            <span aria-hidden="true">🔄</span>
+            <span>Play Again</span>
+          </button>
+          <button type="button" id="btn-next-level" class="primary-btn hidden" style="background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%); color: #052e16; box-shadow: 0 6px 0 #14532d;">
+            <span>Next Night Shift</span>
+            <span aria-hidden="true">➔</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // ==========================================================================
+    // v1.0 - THE AFTER HOURS ZOO CAFÉ: GAME SETTINGS & TEACHER-EDITABLE CONTENT
+    // ==========================================================================
+    // Everything that controls how the game feels—speeds, lives, levels,
+    // animal diets, and speech bubble word lists—is stored right here at the top!
+    // ==========================================================================
+    const GAME_SETTINGS = {
+      // --- General Gameplay & Player Cart Tuning ---
+      startingLives: 4,               // Number of calm hearts before too many tantrums end the game
+      cartSpeed: 310,                 // How fast the player's snack cart rolls (pixels per second)
+      treatTossSpeed: 640,            // How fast tossed treats fly through the air
+      storageKey: "afterHoursZooCafe_save_v1", // LocalStorage key for saving high score & progress
+
+      // --- Night Shifts (Levels) ---
+      levels: [
+        {
+          id: 1,
+          name: "Night 1: Quiet Moon",
+          totalAnimalsToFeed: 8,      // Number of animals that must be fed before sunrise to win
+          nightDurationSeconds: 85,   // Seconds from 12:00 AM until 6:00 AM sunrise
+          spawnIntervalSeconds: 6.2,  // Seconds between new hungry animals appearing
+          maxSimultaneousAnimals: 3,  // Maximum hungry animals roaming at once
+          zookeeperCount: 2,          // Number of oblivious patrolling zookeepers
+          hungerRateMultiplier: 0.85  // Slower hunger buildup for beginners
+        },
+        {
+          id: 2,
+          name: "Night 2: Busy Safari",
+          totalAnimalsToFeed: 13,
+          nightDurationSeconds: 100,
+          spawnIntervalSeconds: 5.0,
+          maxSimultaneousAnimals: 4,
+          zookeeperCount: 3,
+          hungerRateMultiplier: 1.0
+        },
+        {
+          id: 3,
+          name: "Night 3: Midnight Feast",
+          totalAnimalsToFeed: 18,
+          nightDurationSeconds: 115,
+          spawnIntervalSeconds: 4.1,
+          maxSimultaneousAnimals: 5,
+          zookeeperCount: 4,
+          hungerRateMultiplier: 1.2
+        }
+      ],
+
+      // --- Available Treats on the Cart (Keys 1 to 7) ---
+      treats: [
+        { id: "steak",      name: "Steak",      emoji: "🥩", key: "1" },
+        { id: "dates",      name: "Dates",      emoji: "🫘", key: "2" },
+        { id: "carrots",    name: "Carrots",    emoji: "🥕", key: "3" },
+        { id: "fruit",      name: "Fruit",      emoji: "🍎", key: "4" },
+        { id: "hay",        name: "Hay",        emoji: "🌾", key: "5" },
+        { id: "grass",      name: "Grass",      emoji: "🌿", key: "6" },
+        { id: "watermelon", name: "Watermelon", emoji: "🍉", key: "7" },
+        { id: "leaves",     name: "Leaves",     emoji: "🍃", key: "8" }
+      ],
+
+      // --- Zoo Animal Roster (Sizes, Speeds, and Favorite Foods) ---
+      animals: [
+        {
+          type: "tiger",
+          name: "Tiger",
+          emoji: "🐅",
+          speedLabel: "Prowls quietly & fast",
+          speed: 78,                  // Fast stealthy prowl
+          radius: 28,                 // Medium-large sleek body
+          hungerDuration: 22,         // Seconds from faint pink aura to full red meltdown
+          wants: ["steak"]            // Only wants steak!
+        },
+        {
+          type: "camel",
+          name: "Camel",
+          emoji: "🐪",
+          speedLabel: "Lumbers steadily",
+          speed: 54,                  // Medium lumbering pace
+          radius: 33,                 // Tall, large animal
+          hungerDuration: 26,
+          wants: ["dates", "carrots"] // Eats dates and carrots
+        },
+        {
+          type: "elephant",
+          name: "Elephant",
+          emoji: "🐘",
+          speedLabel: "Lumbers heavily",
+          speed: 44,                  // Slow-medium heavy stride
+          radius: 40,                 // Biggest animal in the zoo!
+          hungerDuration: 29,
+          wants: ["fruit", "hay"]     // Wants fruit and hay
+        },
+        {
+          type: "hippo",
+          name: "Hippo",
+          emoji: "🦛",
+          speedLabel: "Moves slowly",
+          speed: 34,                  // Slow bulky waddle
+          radius: 36,                 // Wide & bulky
+          hungerDuration: 32,
+          wants: ["grass", "watermelon"] // Eats grass and watermelon
+        },
+        {
+          type: "sloth",
+          name: "Sloth",
+          emoji: "🦥",
+          speedLabel: "Super slow!",
+          speed: 20,                  // Even slower than the hippo!
+          radius: 23,                 // Small cozy climber
+          hungerDuration: 38,
+          wants: ["fruit", "leaves"]  // Wants fruit and leaves
+        }
+      ],
+
+      // --- Teacher-Editable Speech Bubble Word Lists ---
+      positiveComments: [
+        "Yum! So tasty!",
+        "Delicious midnight snack!",
+        "Thank you, sneaky chef!",
+        "Mmm, my favorite!",
+        "Best night ever!",
+        "Nom nom! Happy tummy!",
+        "You're the best!"
+      ],
+      declineComments: [
+        "No thanks! I want:",
+        "Yuck! Bring me:",
+        "Not for me! Craving:",
+        "No way! I need:",
+        "Wrong snack! Want:"
+      ],
+      tantrumComments: [
+        "GRRR! WAAAH! SO HUNGRY!",
+        "ROARRR! *rolls & cries*",
+        "BOO-HOO! MY TUMMY!"
+      ],
+      zookeeperComments: [
+        "All quiet tonight...",
+        "Huh? Just the wind!",
+        "Everyone's fast asleep!",
+        "Nothing to see here!",
+        "Did a bush just move? Nah!"
+      ]
+    };
+
+    // ==========================================================================
+    // 2. SOUND SYNTHESIZER (WEB AUDIO API - NO EXTERNAL SOUND FILES NEEDED)
+    // ==========================================================================
+    // Generates gentle, playful sound effects directly in the browser so the
+    // game works 100% offline with zero external audio assets.
+    // ==========================================================================
+    class SoundEffects {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume();
+        }
+      }
+
+      playTone(freq, endFreq, duration, type = "sine", volume = 0.14) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      playToss() {
+        this.playTone(340, 620, 0.14, "triangle", 0.12);
+      }
+
+      playHappy() {
+        this.playTone(523.25, 659.25, 0.12, "sine", 0.15);
+        setTimeout(() => this.playTone(659.25, 783.99, 0.18, "sine", 0.15), 90);
+      }
+
+      playReject() {
+        this.playTone(260, 175, 0.24, "sawtooth", 0.11);
+      }
+
+      playTantrum() {
+        this.playTone(180, 95, 0.45, "sawtooth", 0.16);
+      }
+
+      playWin() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          setTimeout(() => this.playTone(n, n * 1.03, 0.22, "triangle", 0.15), idx * 120);
+        });
+      }
+    }
+
+    const sfx = new SoundEffects();
+
+    // ==========================================================================
+    // 3. LOCAL STORAGE PROGRESS & HIGH SCORE MANAGER
+    // ==========================================================================
+    // Saves the player's all-time high score and highest unlocked shift locally
+    // in the browser without sending any data anywhere.
+    // ==========================================================================
+    function loadSaveData() {
+      try {
+        const raw = localStorage.getItem(GAME_SETTINGS.storageKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            highScore: Number(parsed.highScore) || 0,
+            unlockedLevel: Math.min(GAME_SETTINGS.levels.length, Math.max(1, Number(parsed.unlockedLevel) || 1))
+          };
+        }
+      } catch (err) {
+        // Fallback safely if storage is restricted
+      }
+      return { highScore: 0, unlockedLevel: 1 };
+    }
+
+    function saveProgress(highScore, unlockedLevel) {
+      try {
+        localStorage.setItem(
+          GAME_SETTINGS.storageKey,
+          JSON.stringify({ highScore, unlockedLevel })
+        );
+      } catch (err) {
+        // Ignore storage errors silently
+      }
+    }
+
+    let saveData = loadSaveData();
+
+    // ==========================================================================
+    // 4. GAME STATE & ENTITIES
+    // ==========================================================================
+    const canvas = document.getElementById("game-canvas");
+    const ctx = canvas.getContext("2d");
+
+    const gameState = {
+      mode: "title", // "title" | "playing" | "gameover" | "victory"
+      selectedLevelIndex: 0,
+      score: 0,
+      lives: GAME_SETTINGS.startingLives,
+      elapsedNightTime: 0,
+      spawnTimer: 1.5,
+      totalSpawned: 0,
+      animalsFedCount: 0,
+      selectedTreatId: GAME_SETTINGS.treats[0].id,
+      lastFrameTime: 0,
+      // Player Snack Cart state
+      cart: {
+        x: 400,
+        y: 300,
+        vx: 0,
+        vy: 0,
+        facingAngle: 0,
+        wheelPhase: 0,
+        radius: 26
+      },
+      // Active entities on the zoo map
+      animals: [],
+      flyingTreats: [],
+      zookeepers: [],
+      particles: [],
+      enclosures: [],
+      stars: []
+    };
+
+    // Input tracking for keyboard, touch D-pad, and canvas pointer dragging
+    const inputState = {
+      up: false,
+      down: false,
+      left: false,
+      right: false,
+      pointerTarget: null // { x, y } when dragging/holding on canvas
+    };
+
+    // ==========================================================================
+    // 5. RESPONSIVE CANVAS SIZING & ZOO SCENERY GENERATION
+    // ==========================================================================
+    // Resizes the canvas to match its container and builds scenic enclosures,
+    // twinkling stars, and winding pathways that adapt to any screen size.
+    // ==========================================================================
+    function resizeCanvas() {
+      const wrapper = document.getElementById("canvas-wrapper");
+      const rect = wrapper.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(250, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const width = rect.width;
+      const height = rect.height;
+
+      // Keep cart inside bounds after resize
+      gameState.cart.x = Math.max(40, Math.min(width - 40, gameState.cart.x || width / 2));
+      gameState.cart.y = Math.max(40, Math.min(height - 40, gameState.cart.y || height / 2));
+
+      // Create scenic background enclosures around the outer corners/edges
+      gameState.enclosures = [
+        { x: 18, y: 18, w: Math.min(150, width * 0.22), h: Math.min(95, height * 0.18), label: "Savannah Gate", icon: "🌴" },
+        { x: width - Math.min(168, width * 0.22 + 18), y: 18, w: Math.min(150, width * 0.22), h: Math.min(95, height * 0.18), label: "Jungle Canopy", icon: "🌿" },
+        { x: 18, y: height - Math.min(113, height * 0.18 + 18), w: Math.min(150, width * 0.22), h: Math.min(95, height * 0.18), label: "Hippo Lagoon", icon: "💧" },
+        { x: width - Math.min(168, width * 0.22 + 18), y: height - Math.min(113, height * 0.18 + 18), w: Math.min(150, width * 0.22), h: Math.min(95, height * 0.18), label: "Desert Dunes", icon: "🌵" }
+      ];
+
+      // Generate twinkling night sky stars
+      gameState.stars = [];
+      for (let i = 0; i < 36; i++) {
+        gameState.stars.push({
+          x: (i * 97) % Math.max(1, width),
+          y: (i * 53) % Math.max(1, height * 0.35),
+          size: (i % 3) + 1.2,
+          phase: i * 0.7
+        });
+      }
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+
+    // ==========================================================================
+    // 6. HELPER FUNCTIONS (TREATS, SPEECH BUBBLES, ANNOUNCEMENTS)
+    // ==========================================================================
+    function getTreatById(id) {
+      return GAME_SETTINGS.treats.find(t => t.id === id) || GAME_SETTINGS.treats[0];
+    }
+
+    function pickRandom(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function announceScreenReader(message) {
+      const el = document.getElementById("sr-announcer");
+      if (el) {
+        el.textContent = message;
+      }
+    }
+
+    // Format elapsed night progress (0.0 to 1.0) as Midnight (12:00 AM) -> 6:00 AM
+    function formatZooClock(progress) {
+      const clamped = Math.max(0, Math.min(1, progress));
+      const totalMinutes = Math.floor(clamped * 360); // 6 hours = 360 minutes
+      const hour24 = Math.floor(totalMinutes / 60);
+      const mins = totalMinutes % 60;
+      const displayHour = hour24 === 0 ? 12 : hour24;
+      const displayMins = mins < 10 ? "0" + mins : String(mins);
+      return `${displayHour}:${displayMins} AM`;
+    }
+
+    // ==========================================================================
+    // 7. SPAWNING ANIMALS & CONFUSED ZOOKEEPERS
+    // ==========================================================================
+    function spawnAnimal() {
+      const wrapper = document.getElementById("canvas-wrapper");
+      const w = wrapper.clientWidth;
+      const h = wrapper.clientHeight;
+      const level = GAME_SETTINGS.levels[gameState.selectedLevelIndex];
+
+      // Pick a random animal species from GAME_SETTINGS.animals
+      const template = pickRandom(GAME_SETTINGS.animals);
+      // Pick one specific treat from this animal's allowed favorites
+      const desiredTreatId = pickRandom(template.wants);
+
+      // Spawn along one of the four edges of the zoo pathway
+      const edge = Math.floor(Math.random() * 4);
+      let x = w / 2;
+      let y = h / 2;
+      if (edge === 0) { x = 60 + Math.random() * (w - 120); y = 26; }
+      else if (edge === 1) { x = w - 26; y = 60 + Math.random() * (h - 120); }
+      else if (edge === 2) { x = 60 + Math.random() * (w - 120); y = h - 26; }
+      else { x = 26; y = 60 + Math.random() * (h - 120); }
+
+      const animal = {
+        id: Date.now() + Math.random(),
+        type: template.type,
+        name: template.name,
+        emoji: template.emoji,
+        speed: template.speed,
+        radius: template.radius,
+        wants: template.wants,
+        desiredTreatId: desiredTreatId,
+        x,
+        y,
+        // State: "approaching" | "rejected_reapproach" | "fed_leaving" | "tantrum"
+        state: "approaching",
+        // Hunger goes from 0.12 (faint pink glow) up to 1.0 (deep angry red)
+        hunger: 0.14,
+        hungerDuration: template.hungerDuration / level.hungerRateMultiplier,
+        // Speech bubble state
+        bubbleText: "",
+        bubbleTreatId: null, // Shows an icon of the wanted food after rejection!
+        bubbleTimer: 0,
+        // Animation timers
+        wobblePhase: Math.random() * Math.PI * 2,
+        tantrumTimer: 0,
+        leaveAngle: 0,
+        rejectCount: 0
+      };
+
+      gameState.animals.push(animal);
+      gameState.totalSpawned++;
+      announceScreenReader(`A hungry ${animal.name} is approaching your cart!`);
+    }
+
+    function spawnZookeepers(count) {
+      const wrapper = document.getElementById("canvas-wrapper");
+      const w = wrapper.clientWidth || 800;
+      const h = wrapper.clientHeight || 500;
+      gameState.zookeepers = [];
+
+      for (let i = 0; i < count; i++) {
+        const patrolY = (h * (i + 1)) / (count + 1);
+        const startLeft = i % 2 === 0;
+        gameState.zookeepers.push({
+          x: startLeft ? 70 : w - 70,
+          y: patrolY,
+          vx: startLeft ? 48 : -48,
+          vy: 0,
+          facingAngle: startLeft ? 0 : Math.PI,
+          stepPhase: i * 1.3,
+          comment: pickRandom(GAME_SETTINGS.zookeeperComments),
+          commentTimer: 2 + i * 2.5
+        });
+      }
+    }
+
+    // ==========================================================================
+    // 8. TOSSING TREATS & COLLISION RESOLUTION
+    // ==========================================================================
+    // When the player selects a treat (via keys 1-8 or tapping a treat button),
+    // the cart tosses that treat toward the nearest hungry animal (or a tapped
+    // target animal).
+    // ==========================================================================
+    function tossTreat(treatId, explicitTargetAnimal = null) {
+      if (gameState.mode !== "playing") return;
+
+      gameState.selectedTreatId = treatId;
+      highlightSelectedTreatButton(treatId);
+
+      // Find target animal: explicit tapped animal or closest hungry animal
+      let target = explicitTargetAnimal;
+      if (!target || (target.state !== "approaching" && target.state !== "rejected_reapproach")) {
+        let bestDist = Infinity;
+        for (const animal of gameState.animals) {
+          if (animal.state === "approaching" || animal.state === "rejected_reapproach") {
+            const dist = Math.hypot(animal.x - gameState.cart.x, animal.y - gameState.cart.y);
+            if (dist < bestDist) {
+              bestDist = dist;
+              target = animal;
+            }
+          }
+        }
+      }
+
+      // Aim toward the target animal or in the cart's facing direction
+      let angle = gameState.cart.facingAngle;
+      if (target) {
+        angle = Math.atan2(target.y - gameState.cart.y, target.x - gameState.cart.x);
+        gameState.cart.facingAngle = angle;
+      }
+
+      const treatObj = getTreatById(treatId);
+      gameState.flyingTreats.push({
+        treatId: treatObj.id,
+        emoji: treatObj.emoji,
+        x: gameState.cart.x,
+        y: gameState.cart.y - 8,
+        vx: Math.cos(angle) * GAME_SETTINGS.treatTossSpeed,
+        vy: Math.sin(angle) * GAME_SETTINGS.treatTossSpeed,
+        targetId: target ? target.id : null,
+        life: 1.4
+      });
+
+      sfx.playToss();
+    }
+
+    function handleAnimalFed(animal, treatId) {
+      const likesTreat = animal.wants.includes(treatId);
+
+      if (likesTreat) {
+        // HAPPY! Positive comment in speech bubble, score increases, animal walks away
+        animal.state = "fed_leaving";
+        animal.bubbleText = pickRandom(GAME_SETTINGS.positiveComments);
+        animal.bubbleTreatId = null;
+        animal.bubbleTimer = 3.5;
+
+        // Walk away toward nearest zoo edge
+        const wrapper = document.getElementById("canvas-wrapper");
+        const cx = wrapper.clientWidth / 2;
+        const cy = wrapper.clientHeight / 2;
+        animal.leaveAngle = Math.atan2(animal.y - cy, animal.x - cx);
+
+        gameState.score++;
+        gameState.animalsFedCount++;
+        sfx.playHappy();
+        spawnBurstParticles(animal.x, animal.y, "#4ade80", "💖");
+        announceScreenReader(`${animal.name} loved the ${getTreatById(treatId).name}! Score is ${gameState.score}.`);
+        updateHUD();
+      } else {
+        // DECLINED! Animal turns red, declines in speech bubble + shows picture of wanted food,
+        // steps back slightly and makes another approach showing the food it wants!
+        animal.rejectCount++;
+        animal.hunger = Math.min(0.96, animal.hunger + 0.22);
+        animal.state = "rejected_reapproach";
+        animal.bubbleText = pickRandom(GAME_SETTINGS.declineComments);
+        animal.bubbleTreatId = animal.desiredTreatId;
+        animal.bubbleTimer = 999; // Keep showing the wanted food picture as it re-approaches!
+
+        // Step back slightly so it visibly makes another approach
+        const awayAngle = Math.atan2(animal.y - gameState.cart.y, animal.x - gameState.cart.x);
+        animal.x += Math.cos(awayAngle) * 55;
+        animal.y += Math.sin(awayAngle) * 55;
+
+        sfx.playReject();
+        spawnBurstParticles(animal.x, animal.y, "#ef4444", "💢");
+        const wantedObj = getTreatById(animal.desiredTreatId);
+        announceScreenReader(`${animal.name} declined that treat and wants ${wantedObj.name}!`);
+
+        // If rejected too many times and pushed past full red, trigger tantrum
+        if (animal.rejectCount >= 3) {
+          triggerAnimalTantrum(animal);
+        }
+      }
+    }
+
+    function triggerAnimalTantrum(animal) {
+      if (animal.state === "tantrum") return;
+      animal.state = "tantrum";
+      animal.hunger = 1.0;
+      animal.tantrumTimer = 3.0;
+      animal.bubbleText = pickRandom(GAME_SETTINGS.tantrumComments);
+      animal.bubbleTreatId = animal.desiredTreatId;
+      animal.bubbleTimer = 3.0;
+
+      gameState.lives = Math.max(0, gameState.lives - 1);
+      sfx.playTantrum();
+      spawnBurstParticles(animal.x, animal.y, "#ef4444", "😭");
+      announceScreenReader(`Oh no! The ${animal.name} is rolling on the ground crying! Calm hearts left: ${gameState.lives}.`);
+      updateHUD();
+
+      if (gameState.lives <= 0) {
+        endGame(false, "Too many hungry animals rolled around growling and crying! The zookeepers finally noticed!");
+      }
+    }
+
+    function spawnBurstParticles(x, y, color, symbol) {
+      for (let i = 0; i < 8; i++) {
+        const angle = (Math.PI * 2 * i) / 8 + Math.random() * 0.4;
+        const speed = 50 + Math.random() * 80;
+        gameState.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 0.75,
+          maxLife: 0.75,
+          color,
+          symbol: i % 2 === 0 ? symbol : null
+        });
+      }
+    }
+
+    // ==========================================================================
+    // 9. MAIN SIMULATION UPDATE LOOP
+    // ==========================================================================
+    function updateGame(dt) {
+      if (gameState.mode !== "playing") return;
+
+      const wrapper = document.getElementById("canvas-wrapper");
+      const w = wrapper.clientWidth;
+      const h = wrapper.clientHeight;
+      const level = GAME_SETTINGS.levels[gameState.selectedLevelIndex];
+
+      // 1. Advance Night Clock toward Sunrise (6:00 AM)
+      gameState.elapsedNightTime += dt;
+      const nightProgress = gameState.elapsedNightTime / level.nightDurationSeconds;
+
+      if (nightProgress >= 1) {
+        // Sunrise arrived! Check if all animals were fed
+        if (gameState.animalsFedCount >= level.totalAnimalsToFeed) {
+          endGame(true, "You fed every single animal before sunrise! The zookeepers still have no idea!");
+        } else {
+          endGame(false, `Sunrise arrived at 6:00 AM! You fed ${gameState.animalsFedCount} of ${level.totalAnimalsToFeed} animals before the gates opened.`);
+        }
+        return;
+      }
+
+      // 2. Check Early Victory if all animals for this night shift are fed & happy
+      const activeHungryCount = gameState.animals.filter(
+        a => a.state === "approaching" || a.state === "rejected_reapproach"
+      ).length;
+
+      if (gameState.animalsFedCount >= level.totalAnimalsToFeed && activeHungryCount === 0) {
+        endGame(true, `Amazing! All ${level.totalAnimalsToFeed} animals are happy and full before sunrise!`);
+        return;
+      }
+
+      // 3. Spawn New Animals until level quota is reached
+      if (gameState.totalSpawned < level.totalAnimalsToFeed && activeHungryCount < level.maxSimultaneousAnimals) {
+        gameState.spawnTimer -= dt;
+        if (gameState.spawnTimer <= 0) {
+          spawnAnimal();
+          gameState.spawnTimer = level.spawnIntervalSeconds;
+        }
+      }
+
+      // 4. Move Player's Food Cart (Keyboard, D-Pad, or Touch/Mouse Drag)
+      let moveX = 0;
+      let moveY = 0;
+      if (inputState.left) moveX -= 1;
+      if (inputState.right) moveX += 1;
+      if (inputState.up) moveY -= 1;
+      if (inputState.down) moveY += 1;
+
+      if (moveX === 0 && moveY === 0 && inputState.pointerTarget) {
+        const dx = inputState.pointerTarget.x - gameState.cart.x;
+        const dy = inputState.pointerTarget.y - gameState.cart.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 10) {
+          moveX = dx / dist;
+          moveY = dy / dist;
+        }
+      } else if (moveX !== 0 || moveY !== 0) {
+        const len = Math.hypot(moveX, moveY);
+        moveX /= len;
+        moveY /= len;
+      }
+
+      if (moveX !== 0 || moveY !== 0) {
+        gameState.cart.x += moveX * GAME_SETTINGS.cartSpeed * dt;
+        gameState.cart.y += moveY * GAME_SETTINGS.cartSpeed * dt;
+        gameState.cart.facingAngle = Math.atan2(moveY, moveX);
+        gameState.cart.wheelPhase += dt * 14;
+      }
+
+      // Keep cart cleanly within zoo pathways
+      gameState.cart.x = Math.max(36, Math.min(w - 36, gameState.cart.x));
+      gameState.cart.y = Math.max(36, Math.min(h - 36, gameState.cart.y));
+
+      // 5. Update Flying Treats
+      for (let i = gameState.flyingTreats.length - 1; i >= 0; i--) {
+        const ft = gameState.flyingTreats[i];
+        ft.life -= dt;
+
+        // Gentle homing toward intended target if still active
+        if (ft.targetId) {
+          const target = gameState.animals.find(a => a.id === ft.targetId);
+          if (target && (target.state === "approaching" || target.state === "rejected_reapproach")) {
+            const ang = Math.atan2(target.y - ft.y, target.x - ft.x);
+            ft.vx = Math.cos(ang) * GAME_SETTINGS.treatTossSpeed;
+            ft.vy = Math.sin(ang) * GAME_SETTINGS.treatTossSpeed;
+          }
+        }
+
+        ft.x += ft.vx * dt;
+        ft.y += ft.vy * dt;
+
+        // Check collision with any approaching animal
+        let hit = false;
+        for (const animal of gameState.animals) {
+          if (animal.state === "approaching" || animal.state === "rejected_reapproach") {
+            const dist = Math.hypot(animal.x - ft.x, animal.y - ft.y);
+            if (dist <= animal.radius + 16) {
+              handleAnimalFed(animal, ft.treatId);
+              hit = true;
+              break;
+            }
+          }
+        }
+
+        if (hit || ft.life <= 0 || ft.x < -30 || ft.x > w + 30 || ft.y < -30 || ft.y > h + 30) {
+          gameState.flyingTreats.splice(i, 1);
+        }
+      }
+
+      // 6. Update Animals (Approaching, Glow Darkening, Walking Away, or Tantrum Rolling)
+      for (let i = gameState.animals.length - 1; i >= 0; i--) {
+        const a = gameState.animals[i];
+        a.wobblePhase += dt * (a.speed * 0.14 + 2);
+
+        if (a.bubbleTimer > 0 && a.state !== "rejected_reapproach") {
+          a.bubbleTimer -= dt;
+        }
+
+        if (a.state === "approaching" || a.state === "rejected_reapproach") {
+          // Move toward the player's food cart
+          const dx = gameState.cart.x - a.x;
+          const dy = gameState.cart.y - a.y;
+          const dist = Math.hypot(dx, dy);
+
+          // Stop just outside cart collision radius so they surround the cart hungrily
+          const minStopDist = gameState.cart.radius + a.radius + 14;
+          if (dist > minStopDist) {
+            a.x += (dx / dist) * a.speed * dt;
+            a.y += (dy / dist) * a.speed * dt;
+          }
+
+          // Increase hunger over time AND slightly faster when very close to the cart
+          const proximityBonus = dist < minStopDist + 45 ? 1.28 : 1.0;
+          a.hunger += (dt / a.hungerDuration) * proximityBonus;
+
+          if (a.hunger >= 1.0) {
+            triggerAnimalTantrum(a);
+          }
+        } else if (a.state === "fed_leaving") {
+          // Content and fed! Walk peacefully away off-screen
+          const leaveSpeed = Math.max(55, a.speed * 1.25);
+          a.x += Math.cos(a.leaveAngle) * leaveSpeed * dt;
+          a.y += Math.sin(a.leaveAngle) * leaveSpeed * dt;
+
+          if (a.x < -80 || a.x > w + 80 || a.y < -80 || a.y > h + 80) {
+            gameState.animals.splice(i, 1);
+          }
+        } else if (a.state === "tantrum") {
+          // Very upset: rolling around on the ground growling and crying!
+          a.tantrumTimer -= dt;
+          a.wobblePhase += dt * 18;
+          if (a.tantrumTimer <= 0) {
+            // Finally wanders off exhausted; if quota hasn't been met, allow replacement spawn
+            gameState.animals.splice(i, 1);
+            if (gameState.totalSpawned - gameState.animalsFedCount < level.totalAnimalsToFeed) {
+              gameState.totalSpawned = Math.max(gameState.animalsFedCount, gameState.totalSpawned - 1);
+            }
+          }
+        }
+      }
+
+      // 7. Update Clueless Patrolling Zookeepers
+      for (const zk of gameState.zookeepers) {
+        zk.x += zk.vx * dt;
+        zk.stepPhase += dt * 6;
+        if (zk.x < 55) {
+          zk.x = 55;
+          zk.vx = Math.abs(zk.vx);
+          zk.facingAngle = 0;
+        } else if (zk.x > w - 55) {
+          zk.x = w - 55;
+          zk.vx = -Math.abs(zk.vx);
+          zk.facingAngle = Math.PI;
+        }
+
+        zk.commentTimer -= dt;
+        if (zk.commentTimer <= 0) {
+          zk.comment = pickRandom(GAME_SETTINGS.zookeeperComments);
+          zk.commentTimer = 5 + Math.random() * 4;
+        }
+      }
+
+      // 8. Update Visual Particles
+      for (let i = gameState.particles.length - 1; i >= 0; i--) {
+        const p = gameState.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) {
+          gameState.particles.splice(i, 1);
+        }
+      }
+
+      updateHUD();
+    }
+
+    // ==========================================================================
+    // 10. CANVAS RENDERING (MOONLIT SKY -> SUNRISE, PATHWAYS, ANIMALS, BUBBLES)
+    // ==========================================================================
+    function renderGame() {
+      const wrapper = document.getElementById("canvas-wrapper");
+      const w = wrapper.clientWidth;
+      const h = wrapper.clientHeight;
+      const level = GAME_SETTINGS.levels[gameState.selectedLevelIndex];
+      const nightProgress = Math.min(1, gameState.elapsedNightTime / level.nightDurationSeconds);
+
+      ctx.clearRect(0, 0, w, h);
+
+      // 1. Dynamic Sky & Zoo Ground Transition (Midnight Blue -> Warm Sunrise Gold)
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+      if (nightProgress < 0.65) {
+        bgGrad.addColorStop(0, "#0b132b");
+        bgGrad.addColorStop(0.5, "#15263d");
+        bgGrad.addColorStop(1, "#18332f");
+      } else {
+        const dawnBlend = (nightProgress - 0.65) / 0.35;
+        bgGrad.addColorStop(0, dawnBlend > 0.5 ? "#3b2d5e" : "#1a1f44");
+        bgGrad.addColorStop(0.55, dawnBlend > 0.5 ? "#9a4c5b" : "#2b3054");
+        bgGrad.addColorStop(1, "#234236");
+      }
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Twinkling Stars (fade out as sunrise approaches)
+      const starAlpha = Math.max(0, 1 - nightProgress * 1.4);
+      if (starAlpha > 0.05) {
+        for (const s of gameState.stars) {
+          const twinkle = 0.4 + 0.6 * Math.sin(performance.now() * 0.003 + s.phase);
+          ctx.fillStyle = `rgba(255, 250, 210, ${starAlpha * twinkle})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Moon or Rising Sun in Top Right Corner
+      const celestialX = w - 68;
+      const celestialY = 48 - Math.sin(nightProgress * Math.PI) * 14;
+      ctx.save();
+      if (nightProgress < 0.78) {
+        ctx.fillStyle = "#fef08a";
+        ctx.shadowColor = "rgba(254, 240, 138, 0.55)";
+        ctx.shadowBlur = 22;
+        ctx.beginPath();
+        ctx.arc(celestialX, celestialY, 18, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = "#fb923c";
+        ctx.shadowColor = "rgba(251, 146, 60, 0.8)";
+        ctx.shadowBlur = 32;
+        ctx.beginPath();
+        ctx.arc(celestialX, celestialY, 24, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 2. Winding Cobblestone Zoo Pathways
+      ctx.save();
+      ctx.strokeStyle = "rgba(203, 213, 225, 0.13)";
+      ctx.lineWidth = Math.min(86, Math.max(54, w * 0.1));
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(w * 0.15, h * 0.22);
+      ctx.lineTo(w * 0.85, h * 0.22);
+      ctx.lineTo(w * 0.85, h * 0.78);
+      ctx.lineTo(w * 0.15, h * 0.78);
+      ctx.closePath();
+      ctx.moveTo(w * 0.5, h * 0.12);
+      ctx.lineTo(w * 0.5, h * 0.88);
+      ctx.moveTo(w * 0.12, h * 0.5);
+      ctx.lineTo(w * 0.88, h * 0.5);
+      ctx.stroke();
+      ctx.restore();
+
+      // 3. Scenic Animal Enclosures in Corners
+      for (const enc of gameState.enclosures) {
+        ctx.save();
+        ctx.fillStyle = "rgba(15, 23, 42, 0.52)";
+        ctx.strokeStyle = "rgba(255, 216, 117, 0.24)";
+        ctx.lineWidth = 2;
+        roundRect(ctx, enc.x, enc.y, enc.w, enc.h, 16);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = "18px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(enc.icon, enc.x + enc.w / 2, enc.y + 30);
+        ctx.font = "bold 11px sans-serif";
+        ctx.fillStyle = "rgba(226, 232, 240, 0.72)";
+        ctx.fillText(enc.label, enc.x + enc.w / 2, enc.y + 52);
+        ctx.restore();
+      }
+
+      // 4. Oblivious Patrolling Zookeepers with Flashlight Beams
+      for (const zk of gameState.zookeepers) {
+        drawZookeeper(zk);
+      }
+
+      // 5. Player's Midnight Treat Cart
+      drawFoodCart(gameState.cart);
+
+      // 6. Zoo Animals (Sorted by Y position so overlapping looks natural)
+      const sortedAnimals = [...gameState.animals].sort((a, b) => a.y - b.y);
+      for (const animal of sortedAnimals) {
+        drawAnimal(animal);
+      }
+
+      // 7. Tossed Flying Treats
+      for (const ft of gameState.flyingTreats) {
+        ctx.save();
+        ctx.font = "28px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.shadowColor = "rgba(255, 255, 255, 0.7)";
+        ctx.shadowBlur = 10;
+        ctx.fillText(ft.emoji, ft.x, ft.y);
+        ctx.restore();
+      }
+
+      // 8. Celebration / Anger Particles
+      for (const p of gameState.particles) {
+        const alpha = Math.max(0, p.life / p.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        if (p.symbol) {
+          ctx.font = "18px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(p.symbol, p.x, p.y);
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    // Draws an oblivious zookeeper with a swinging flashlight cone and "?" bubble
+    function drawZookeeper(zk) {
+      ctx.save();
+      const bob = Math.sin(zk.stepPhase) * 2.5;
+
+      // Flashlight beam pointing away from cart/randomly forward
+      const beamGrad = ctx.createRadialGradient(zk.x, zk.y, 4, zk.x, zk.y, 95);
+      beamGrad.addColorStop(0, "rgba(254, 249, 195, 0.34)");
+      beamGrad.addColorStop(1, "rgba(254, 249, 195, 0)");
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      ctx.moveTo(zk.x, zk.y);
+      ctx.arc(zk.x, zk.y, 95, zk.facingAngle - 0.36, zk.facingAngle + 0.36);
+      ctx.closePath();
+      ctx.fill();
+
+      // Zookeeper figure
+      ctx.font = "28px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("👮", zk.x, zk.y + bob);
+
+      // Clueless speech bubble above zookeeper
+      ctx.font = "bold 10px sans-serif";
+      const textWidth = ctx.measureText(zk.comment).width + 14;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+      ctx.lineWidth = 1;
+      roundRect(ctx, zk.x - textWidth / 2, zk.y - 38, textWidth, 18, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillText(zk.comment, zk.x, zk.y - 29);
+      ctx.restore();
+    }
+
+    // Draws the player's rolling midnight snack cart
+    function drawFoodCart(cart) {
+      ctx.save();
+      ctx.translate(cart.x, cart.y);
+
+      // Soft warm lantern glow around the player's cart
+      const lanternGrad = ctx.createRadialGradient(0, 0, 8, 0, 0, 68);
+      lanternGrad.addColorStop(0, "rgba(255, 216, 117, 0.28)");
+      lanternGrad.addColorStop(1, "rgba(255, 216, 117, 0)");
+      ctx.fillStyle = lanternGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 68, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cart body
+      ctx.fillStyle = "#b45309";
+      ctx.strokeStyle = "#fde68a";
+      ctx.lineWidth = 2.5;
+      roundRect(ctx, -24, -16, 48, 30, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Striped canopy awning
+      ctx.fillStyle = "#dc2626";
+      roundRect(ctx, -26, -24, 52, 10, 5);
+      ctx.fill();
+
+      // Rolling wheels
+      const wheelOffset = Math.sin(cart.wheelPhase) * 1.5;
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(-14, 16 + wheelOffset, 6, 0, Math.PI * 2);
+      ctx.arc(14, 16 - wheelOffset, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Chef/Player & currently selected treat preview
+      const currentTreat = getTreatById(gameState.selectedTreatId);
+      ctx.font = "20px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("🧑‍🍳", -8, -4);
+      ctx.font = "18px sans-serif";
+      ctx.fillText(currentTreat.emoji, 12, -3);
+
+      ctx.restore();
+    }
+
+    // Draws an approaching animal with its dynamic pink-to-red aura and speech bubble
+    function drawAnimal(animal) {
+      ctx.save();
+      ctx.translate(animal.x, animal.y);
+
+      // 1. Dynamic Pink -> Dark Red Hunger Aura around the animal
+      // As hunger goes from 0.14 to 1.0, color shifts from soft pink (#f9a8d4)
+      // to deep crimson red (#dc2626), and glow radius expands.
+      const h = Math.max(0, Math.min(1, animal.hunger));
+      if (animal.state === "fed_leaving") {
+        // Happy mint-green glow when fed!
+        const happyGrad = ctx.createRadialGradient(0, 0, animal.radius * 0.3, 0, 0, animal.radius * 1.65);
+        happyGrad.addColorStop(0, "rgba(74, 222, 128, 0.55)");
+        happyGrad.addColorStop(1, "rgba(74, 222, 128, 0)");
+        ctx.fillStyle = happyGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, animal.radius * 1.65, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Interpolate RGB from Faint Pink (244, 114, 182) -> Bright/Dark Red (220, 20, 20)
+        const r = Math.round(244 - h * 24);
+        const g = Math.round(114 * (1 - h));
+        const b = Math.round(182 * (1 - h));
+        const alpha = 0.26 + h * 0.54;
+        const glowRadius = animal.radius * (1.35 + h * 0.55);
+
+        const auraGrad = ctx.createRadialGradient(0, 0, animal.radius * 0.25, 0, 0, glowRadius);
+        auraGrad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${alpha})`);
+        auraGrad.addColorStop(0.7, `rgba(${r}, ${g}, ${b}, ${alpha * 0.55})`);
+        auraGrad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+
+        ctx.fillStyle = auraGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, glowRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle colored ring so the pink-to-red progression is crystal clear
+        ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${0.35 + h * 0.6})`;
+        ctx.lineWidth = 2 + h * 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, animal.radius + 3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 2. Animal Body Motion (Gentle waddle when walking, rolling & shaking during tantrum!)
+      ctx.save();
+      if (animal.state === "tantrum") {
+        // Rolling around on the ground growling and crying!
+        ctx.rotate(Math.sin(animal.wobblePhase) * 1.35);
+        ctx.translate(Math.cos(animal.wobblePhase * 1.4) * 6, Math.sin(animal.wobblePhase * 1.7) * 5);
+      } else {
+        ctx.rotate(Math.sin(animal.wobblePhase) * 0.08);
+      }
+
+      // Draw Animal Emoji scaled appropriately to its zoo size (Sloth small -> Elephant huge!)
+      const fontSize = Math.round(animal.radius * 1.65);
+      ctx.font = `${fontSize}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(animal.emoji, 0, 0);
+
+      // Extra crying tears overlay if having a tantrum
+      if (animal.state === "tantrum") {
+        ctx.font = "18px sans-serif";
+        ctx.fillText("💦😭💢", 0, -animal.radius * 0.55);
+      }
+      ctx.restore();
+
+      // 3. Name tag underneath animal
+      ctx.font = "bold 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = animal.state === "fed_leaving" ? "#86efac" : "#f8fafc";
+      ctx.fillText(animal.name, 0, animal.radius + 14);
+
+      // 4. Speech Bubble over the animal's head (Positive comment OR Decline + Wanted Food Picture!)
+      if (animal.bubbleTimer > 0 && (animal.bubbleText || animal.bubbleTreatId)) {
+        drawSpeechBubble(animal);
+      }
+
+      ctx.restore();
+    }
+
+    // Draws a crisp comic speech bubble over an animal's head
+    function drawSpeechBubble(animal) {
+      const wantedTreat = animal.bubbleTreatId ? getTreatById(animal.bubbleTreatId) : null;
+      const text = animal.bubbleText || "";
+
+      ctx.save();
+      ctx.font = "bold 12px sans-serif";
+      const textWidth = ctx.measureText(text).width;
+      const iconExtraWidth = wantedTreat ? 34 : 0;
+      const boxW = Math.max(76, textWidth + iconExtraWidth + 20);
+      const boxH = wantedTreat ? 36 : 28;
+      const boxX = -boxW / 2;
+      const boxY = -animal.radius - boxH - 14;
+
+      // Bubble background color matches emotion (greenish-white for happy, light red for declined)
+      ctx.fillStyle = animal.state === "fed_leaving" ? "#ecfdf5" : "#fff1f2";
+      ctx.strokeStyle = animal.state === "fed_leaving" ? "#16a34a" : "#e11d48";
+      ctx.lineWidth = 2;
+
+      roundRect(ctx, boxX, boxY, boxW, boxH, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Little pointer triangle at bottom of bubble
+      ctx.beginPath();
+      ctx.moveTo(-6, boxY + boxH);
+      ctx.lineTo(0, boxY + boxH + 7);
+      ctx.lineTo(6, boxY + boxH);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Bubble text & picture of the food it wants
+      ctx.fillStyle = "#0f172a";
+      ctx.textAlign = wantedTreat ? "left" : "center";
+      ctx.textBaseline = "middle";
+      if (wantedTreat) {
+        ctx.fillText(text, boxX + 9, boxY + boxH / 2);
+        ctx.font = "20px sans-serif";
+        ctx.fillText(wantedTreat.emoji, boxX + boxW - 26, boxY + boxH / 2 + 1);
+      } else {
+        ctx.fillText(text, 0, boxY + boxH / 2);
+      }
+
+      ctx.restore();
+    }
+
+    // Utility to draw rounded rectangles on HTML5 Canvas
+    function roundRect(context, x, y, width, height, radius) {
+      context.beginPath();
+      context.moveTo(x + radius, y);
+      context.lineTo(x + width - radius, y);
+      context.quadraticCurveTo(x + width, y, x + width, y + radius);
+      context.lineTo(x + width, y + height - radius);
+      context.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      context.lineTo(x + radius, y + height);
+      context.quadraticCurveTo(x, y + height, x, y + height - radius);
+      context.lineTo(x, y + radius);
+      context.quadraticCurveTo(x, y, x + radius, y);
+      context.closePath();
+    }
+
+    // ==========================================================================
+    // 11. HUD, UI CONTROLS & SCREEN TRANSITIONS
+    // ==========================================================================
+    function updateHUD() {
+      const level = GAME_SETTINGS.levels[gameState.selectedLevelIndex];
+      const remaining = Math.max(0, level.totalAnimalsToFeed - gameState.animalsFedCount);
+
+      document.getElementById("hud-score").textContent = String(gameState.score);
+      document.getElementById("hud-remaining").textContent = String(remaining);
+      document.getElementById("hud-highscore").textContent = String(saveData.highScore);
+
+      // Render Hearts for Zoo Calmness
+      let heartsStr = "";
+      for (let i = 0; i < GAME_SETTINGS.startingLives; i++) {
+        heartsStr += i < gameState.lives ? "❤️" : "🖤";
+      }
+      document.getElementById("hud-lives").textContent = heartsStr;
+
+      // Update Sunrise Progress Bar & Clock
+      const progress = Math.min(1, gameState.elapsedNightTime / level.nightDurationSeconds);
+      const pct = Math.round(progress * 100);
+      document.getElementById("sunrise-fill").style.width = `${pct}%`;
+      document.getElementById("sunrise-track").setAttribute("aria-valuenow", String(pct));
+      document.getElementById("clock-display").textContent = formatZooClock(progress);
+    }
+
+    function highlightSelectedTreatButton(treatId) {
+      document.querySelectorAll(".treat-btn").forEach(btn => {
+        if (btn.dataset.treatId === treatId) {
+          btn.style.borderColor = "#ffd875";
+          btn.classList.add("active-toss");
+          setTimeout(() => btn.classList.remove("active-toss"), 160);
+        } else {
+          btn.style.borderColor = "rgba(255, 255, 255, 0.18)";
+        }
+      });
+    }
+
+    function buildUI() {
+      // 1. Build Bottom Treat Tray Buttons from GAME_SETTINGS.treats
+      const tray = document.getElementById("treat-tray");
+      tray.innerHTML = "";
+      GAME_SETTINGS.treats.forEach(treat => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "treat-btn";
+        btn.dataset.treatId = treat.id;
+        btn.setAttribute("aria-label", `Toss ${treat.name} (Shortcut key ${treat.key})`);
+        btn.innerHTML = `
+          <span class="treat-key-badge">${treat.key}</span>
+          <span class="treat-emoji" aria-hidden="true">${treat.emoji}</span>
+          <span class="treat-name">${treat.name}</span>
+        `;
+        btn.addEventListener("click", () => {
+          sfx.init();
+          tossTreat(treat.id);
+        });
+        tray.appendChild(btn);
+      });
+
+      // 2. Build Animal Diet Cheat-Sheet Cards on Title Screen
+      const guideGrid = document.getElementById("title-animal-guide");
+      guideGrid.innerHTML = "";
+      GAME_SETTINGS.animals.forEach(animal => {
+        const foodsDisplay = animal.wants
+          .map(wId => {
+            const t = getTreatById(wId);
+            return `${t.emoji} ${t.name}`;
+          })
+          .join(" & ");
+
+        const card = document.createElement("div");
+        card.className = "guide-card";
+        card.innerHTML = `
+          <div class="animals-icons" aria-hidden="true">${animal.emoji}</div>
+          <div class="animal-label">${animal.name}</div>
+          <div class="animal-speed">${animal.speedLabel}</div>
+          <div class="animal-foods">${foodsDisplay}</div>
+        `;
+        guideGrid.appendChild(card);
+      });
+
+      // 3. Build Level Selector Buttons
+      renderLevelButtons();
+      highlightSelectedTreatButton(gameState.selectedTreatId);
+      updateHUD();
+    }
+
+    function renderLevelButtons() {
+      const container = document.getElementById("level-buttons-container");
+      container.innerHTML = "";
+      GAME_SETTINGS.levels.forEach((lvl, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "level-pill-btn" + (idx === gameState.selectedLevelIndex ? " selected" : "");
+        btn.textContent = lvl.name;
+        btn.setAttribute("aria-pressed", String(idx === gameState.selectedLevelIndex));
+        btn.addEventListener("click", () => {
+          gameState.selectedLevelIndex = idx;
+          renderLevelButtons();
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function startNewGame() {
+      sfx.init();
+      resizeCanvas();
+      const wrapper = document.getElementById("canvas-wrapper");
+      const level = GAME_SETTINGS.levels[gameState.selectedLevelIndex];
+
+      gameState.mode = "playing";
+      gameState.score = 0;
+      gameState.lives = GAME_SETTINGS.startingLives;
+      gameState.elapsedNightTime = 0;
+      gameState.spawnTimer = 1.0;
+      gameState.totalSpawned = 0;
+      gameState.animalsFedCount = 0;
+      gameState.animals = [];
+      gameState.flyingTreats = [];
+      gameState.particles = [];
+      gameState.cart.x = wrapper.clientWidth / 2;
+      gameState.cart.y = wrapper.clientHeight / 2;
+
+      spawnZookeepers(level.zookeeperCount);
+      spawnAnimal(); // Immediately send the first hungry animal!
+
+      document.getElementById("title-overlay").classList.add("hidden");
+      document.getElementById("end-overlay").classList.add("hidden");
+      updateHUD();
+      announceScreenReader(`Started ${level.name}. Feed ${level.totalAnimalsToFeed} animals before sunrise!`);
+    }
+
+    function endGame(isVictory, message) {
+      gameState.mode = isVictory ? "victory" : "gameover";
+
+      // Update High Score & Unlocked Levels in localStorage
+      if (gameState.score > saveData.highScore) {
+        saveData.highScore = gameState.score;
+      }
+      if (isVictory && gameState.selectedLevelIndex + 1 < GAME_SETTINGS.levels.length) {
+        saveData.unlockedLevel = Math.max(saveData.unlockedLevel, gameState.selectedLevelIndex + 2);
+      }
+      saveProgress(saveData.highScore, saveData.unlockedLevel);
+
+      const level = GAME_SETTINGS.levels[gameState.selectedLevelIndex];
+      const progress = Math.min(1, gameState.elapsedNightTime / level.nightDurationSeconds);
+
+      document.getElementById("end-icon").textContent = isVictory ? "🌅🎉" : "⏰😢";
+      document.getElementById("end-title").textContent = isVictory
+        ? "Sunrise Victory! The Zoo Is Happy!"
+        : "Shift Over! Game Over";
+      document.getElementById("end-message").textContent = message;
+      document.getElementById("end-score").textContent = String(gameState.score);
+      document.getElementById("end-highscore").textContent = String(saveData.highScore);
+      document.getElementById("end-time").textContent = formatZooClock(progress);
+
+      const nextBtn = document.getElementById("btn-next-level");
+      if (isVictory && gameState.selectedLevelIndex + 1 < GAME_SETTINGS.levels.length) {
+        nextBtn.classList.remove("hidden");
+      } else {
+        nextBtn.classList.add("hidden");
+      }
+
+      document.getElementById("end-overlay").classList.remove("hidden");
+      updateHUD();
+
+      if (isVictory) {
+        sfx.playWin();
+        if (typeof confetti === "function") {
+          confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 } });
+        }
+      }
+      announceScreenReader(`${isVictory ? "Victory!" : "Game Over."} ${message} Final score: ${gameState.score}.`);
+    }
+
+    // ==========================================================================
+    // 12. KEYBOARD, TOUCH D-PAD & DIRECT CANVAS TAP CONTROLS
+    // ==========================================================================
+    window.addEventListener("keydown", (e) => {
+      const key = e.key.toLowerCase();
+
+      // Cart movement keys (Arrow keys & WASD)
+      if (key === "arrowup" || key === "w") { inputState.up = true; inputState.pointerTarget = null; }
+      if (key === "arrowdown" || key === "s") { inputState.down = true; inputState.pointerTarget = null; }
+      if (key === "arrowleft" || key === "a") { inputState.left = true; inputState.pointerTarget = null; }
+      if (key === "arrowright" || key === "d") { inputState.right = true; inputState.pointerTarget = null; }
+
+      // Spacebar tosses currently selected treat
+      if (e.code === "Space" && gameState.mode === "playing") {
+        e.preventDefault();
+        tossTreat(gameState.selectedTreatId);
+      }
+
+      // Number keys 1-8 select and immediately toss the corresponding treat
+      const matchedTreat = GAME_SETTINGS.treats.find(t => t.key === e.key);
+      if (matchedTreat && gameState.mode === "playing") {
+        tossTreat(matchedTreat.id);
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      const key = e.key.toLowerCase();
+      if (key === "arrowup" || key === "w") inputState.up = false;
+      if (key === "arrowdown" || key === "s") inputState.down = false;
+      if (key === "arrowleft" || key === "a") inputState.left = false;
+      if (key === "arrowright" || key === "d") inputState.right = false;
+    });
+
+    // Touch D-Pad Press & Hold Listeners
+    document.querySelectorAll(".dpad-btn").forEach(btn => {
+      const dir = btn.dataset.dir;
+      const setDir = (active) => {
+        inputState[dir] = active;
+        if (active) {
+          inputState.pointerTarget = null;
+          btn.classList.add("pressed");
+        } else {
+          btn.classList.remove("pressed");
+        }
+      };
+
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        sfx.init();
+        setDir(true);
+      });
+      btn.addEventListener("pointerup", () => setDir(false));
+      btn.addEventListener("pointerleave", () => setDir(false));
+      btn.addEventListener("pointercancel", () => setDir(false));
+    });
+
+    // Direct Canvas Tap/Drag: Tap an animal to toss the selected treat at it,
+    // or tap/drag anywhere on the zoo pathway to roll the cart there!
+    let isPointerDown = false;
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (gameState.mode !== "playing") return;
+      sfx.init();
+      isPointerDown = true;
+
+      const rect = canvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+
+      // Did the player tap directly on a hungry animal?
+      let tappedAnimal = null;
+      for (const animal of gameState.animals) {
+        if (animal.state === "approaching" || animal.state === "rejected_reapproach") {
+          const dist = Math.hypot(animal.x - px, animal.y - py);
+          if (dist <= animal.radius + 22) {
+            tappedAnimal = animal;
+            break;
+          }
+        }
+      }
+
+      if (tappedAnimal) {
+        tossTreat(gameState.selectedTreatId, tappedAnimal);
+      } else {
+        inputState.pointerTarget = { x: px, y: py };
+      }
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!isPointerDown || gameState.mode !== "playing") return;
+      const rect = canvas.getBoundingClientRect();
+      inputState.pointerTarget = {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top
+      };
+    });
+
+    window.addEventListener("pointerup", () => {
+      isPointerDown = false;
+      inputState.pointerTarget = null;
+    });
+
+    // UI Button Listeners
+    document.getElementById("btn-start-game").addEventListener("click", startNewGame);
+    document.getElementById("btn-play-again").addEventListener("click", startNewGame);
+    document.getElementById("btn-next-level").addEventListener("click", () => {
+      if (gameState.selectedLevelIndex + 1 < GAME_SETTINGS.levels.length) {
+        gameState.selectedLevelIndex++;
+      }
+      startNewGame();
+    });
+
+    document.getElementById("btn-mute").addEventListener("click", (e) => {
+      sfx.muted = !sfx.muted;
+      e.currentTarget.textContent = sfx.muted ? "🔇" : "🔊";
+      e.currentTarget.setAttribute("aria-label", sfx.muted ? "Unmute Sound Effects" : "Mute Sound Effects");
+    });
+
+    document.getElementById("btn-help").addEventListener("click", () => {
+      // Re-open the Title & Animal Diet Guide overlay
+      renderLevelButtons();
+      document.getElementById("title-overlay").classList.remove("hidden");
+    });
+
+    // ==========================================================================
+    // 13. MAIN ANIMATION LOOP & BOOTSTRAP
+    // ==========================================================================
+    function mainLoop(timestamp) {
+      if (!gameState.lastFrameTime) {
+        gameState.lastFrameTime = timestamp;
+      }
+      const dt = Math.min(0.05, (timestamp - gameState.lastFrameTime) / 1000);
+      gameState.lastFrameTime = timestamp;
+
+      updateGame(dt);
+      renderGame();
+
+      requestAnimationFrame(mainLoop);
+    }
+
+    window.onload = function () {
+      resizeCanvas();
+      buildUI();
+      spawnZookeepers(2);
+      requestAnimationFrame(mainLoop);
+    };
+  </script>
+</body>
+</html>
