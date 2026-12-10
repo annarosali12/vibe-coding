@@ -743,6 +743,18 @@
       color: var(--text-secondary);
     }
 
+    .what-to-wear {
+      margin: 0.5rem 0 0;
+      padding: 0.35rem 0.7rem;
+      display: inline-block;
+      border-radius: var(--radius-sm);
+      background: var(--surface-accent-soft);
+      border: 1px solid #bae6fd;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--brand-primary);
+    }
+
     .current-metrics-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1063,6 +1075,7 @@
               <div>
                 <p id="current-temp" class="current-temp">--°</p>
                 <p id="current-condition" class="current-condition">Clear sky</p>
+                <p id="current-wear" class="what-to-wear">What to wear: --</p>
               </div>
             </div>
 
@@ -1101,7 +1114,7 @@
        VANILLA JAVASCRIPT APPLICATION LOGIC
        ========================================================================= -->
   <script>
-    // v1.0 - initial build
+    // v1.1 - added configurable "What to wear" recommendation line
     "use strict";
 
     /* =========================================================================
@@ -1186,6 +1199,36 @@
 
     const UNKNOWN_WEATHER = { text: "Changing conditions", emoji: "🌡️" };
 
+    // Editable thresholds and clothing suggestions for the "What to wear" line.
+    // All temperature values are in Celsius and wind speeds are in km/h (matching
+    // the raw Open-Meteo API values) so recommendations work identically in °F and °C.
+    const CLOTHING_RULES = {
+      labelPrefix: "What to wear:",
+      minPrecipChancePercent: 40,       // Minimum chance of rain/snow to suggest wet-weather gear
+      windyThresholdKmh: 28,            // Wind speed (km/h, ~17 mph) considered noticeably windy
+      freezingTempC: 2,                 // At or below 2°C (~35°F): heavy winter gear
+      chillyTempC: 11,                  // Up to 11°C (~52°F): warm coat or layered jacket
+      mildTempC: 19,                    // Up to 19°C (~66°F): light jacket or long sleeves
+      warmTempC: 27,                    // Up to 27°C (~81°F): T-shirt weather
+      snowWeatherCodes: [56, 57, 66, 67, 71, 73, 75, 77, 85, 86],
+      rainWeatherCodes: [51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99],
+      suggestions: {
+        snowCold: "Winter coat, warm hat, and gloves",
+        snowMild: "Waterproof jacket, warm layers, and boots",
+        rainCold: "Warm waterproof coat and umbrella",
+        rainMild: "Rain jacket and umbrella",
+        rainWarm: "Light rain shell or umbrella",
+        freezingWindy: "Heavy coat, scarf, and gloves",
+        freezingCalm: "Coat and gloves",
+        chillyWindy: "Windproof jacket and warm layers",
+        chillyCalm: "Warm jacket or sweater",
+        mildWindy: "Light windbreaker or layered long sleeves",
+        mildCalm: "Light jacket or long sleeves",
+        warm: "T-shirt weather",
+        hot: "Light, breathable clothes and sun protection"
+      }
+    };
+
     /* =========================================================================
        SECTION 2: APPLICATION STATE
        Holds the current temperature unit, list of saved favorite places,
@@ -1227,6 +1270,7 @@
       currentEmoji: document.getElementById("current-emoji"),
       currentTemp: document.getElementById("current-temp"),
       currentCondition: document.getElementById("current-condition"),
+      currentWear: document.getElementById("current-wear"),
       currentFeelsLike: document.getElementById("current-feels-like"),
       currentWind: document.getElementById("current-wind"),
       forecastList: document.getElementById("forecast-list")
@@ -1328,6 +1372,59 @@
     // Look up the plain-English description and emoji for an Open-Meteo WMO code
     function describeWeatherCode(code) {
       return WEATHER_CODES[code] || UNKNOWN_WEATHER;
+    }
+
+    // Determine a practical "What to wear" suggestion from current temperature (°C),
+    // wind speed (km/h), weather code, and today's precipitation probability (%)
+    function getWhatToWearRecommendation(currentWeather, todayPrecipChance) {
+      const tempC = currentWeather.temperature_2m;
+      const windKmh = currentWeather.wind_speed_10m;
+      const code = currentWeather.weather_code;
+      const precipChance = typeof todayPrecipChance === "number" ? todayPrecipChance : 0;
+
+      const isWindy = windKmh >= CLOTHING_RULES.windyThresholdKmh;
+      const hasSnowCode = CLOTHING_RULES.snowWeatherCodes.includes(code);
+      const hasRainCode = CLOTHING_RULES.rainWeatherCodes.includes(code);
+      const highPrecipChance = precipChance >= CLOTHING_RULES.minPrecipChancePercent;
+
+      // 1. Check snow conditions first (either active snow code or cold + high precip chance)
+      if (hasSnowCode || (highPrecipChance && tempC <= CLOTHING_RULES.freezingTempC)) {
+        return tempC <= CLOTHING_RULES.freezingTempC
+          ? CLOTHING_RULES.suggestions.snowCold
+          : CLOTHING_RULES.suggestions.snowMild;
+      }
+
+      // 2. Check rain / storm conditions (active rain code or high precip chance)
+      if (hasRainCode || highPrecipChance) {
+        if (tempC <= CLOTHING_RULES.chillyTempC) {
+          return CLOTHING_RULES.suggestions.rainCold;
+        }
+        if (tempC <= CLOTHING_RULES.warmTempC) {
+          return CLOTHING_RULES.suggestions.rainMild;
+        }
+        return CLOTHING_RULES.suggestions.rainWarm;
+      }
+
+      // 3. Dry weather: combine temperature bracket with wind speed
+      if (tempC <= CLOTHING_RULES.freezingTempC) {
+        return isWindy
+          ? CLOTHING_RULES.suggestions.freezingWindy
+          : CLOTHING_RULES.suggestions.freezingCalm;
+      }
+      if (tempC <= CLOTHING_RULES.chillyTempC) {
+        return isWindy
+          ? CLOTHING_RULES.suggestions.chillyWindy
+          : CLOTHING_RULES.suggestions.chillyCalm;
+      }
+      if (tempC <= CLOTHING_RULES.mildTempC) {
+        return isWindy
+          ? CLOTHING_RULES.suggestions.mildWindy
+          : CLOTHING_RULES.suggestions.mildCalm;
+      }
+      if (tempC <= CLOTHING_RULES.warmTempC) {
+        return CLOTHING_RULES.suggestions.warm;
+      }
+      return CLOTHING_RULES.suggestions.hot;
     }
 
     // Format a place's region (admin1) and country into a clean subtitle string
@@ -1516,9 +1613,15 @@
 
       // 2. Update Current Weather metrics
       const currentInfo = describeWeatherCode(data.current.weather_code);
+      const todayPrecipChance = Array.isArray(data.daily.precipitation_probability_max)
+        ? data.daily.precipitation_probability_max[0]
+        : 0;
+      const wearAdvice = getWhatToWearRecommendation(data.current, todayPrecipChance);
+
       dom.currentEmoji.textContent = currentInfo.emoji;
       dom.currentTemp.textContent = formatTemperature(data.current.temperature_2m);
       dom.currentCondition.textContent = currentInfo.text;
+      dom.currentWear.textContent = `${CLOTHING_RULES.labelPrefix} ${wearAdvice}`;
       dom.currentFeelsLike.textContent = formatTemperature(data.current.apparent_temperature);
       dom.currentWind.textContent = formatWindSpeed(data.current.wind_speed_10m);
 
