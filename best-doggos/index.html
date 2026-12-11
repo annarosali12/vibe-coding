@@ -1,0 +1,1568 @@
+<!DOCTYPE html>
+<!--
+  ==============================================================================
+  PROJECT: Best Doggos (Folder: best-doggos)
+  VERSION: v1.0 - Initial build
+  DESCRIPTION:
+    A cheerful, accessible, mobile-first single-file web application that lifts
+    spirits with random dog photos from the Dog API (https://dog.ceo/dog-api).
+    Users choose their favorite breeds, fetch random dog photos on button press
+    alongside time-aware friendly greetings, and save favorite photos locally.
+
+  EXTERNAL LIBRARIES USED:
+    None (0 external libraries, 0 external CDNs).
+    - Styling uses clean, self-contained CSS with modern system UI fonts so the
+      page loads instantaneously, works cleanly offline for saved favorites,
+      and sends zero extra requests to third-party font or script servers.
+  ==============================================================================
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Best Doggos — Daily Cheer &amp; Favorite Pups</title>
+  <style>
+    /* =========================================================================
+       DESIGN TOKENS & THEME VARIABLES
+       Warm, sunny, cozy palette with high contrast for readability and AA/AAA
+       accessibility across light mode and dark mode preferences.
+       ========================================================================= */
+    :root {
+      --bg-page: #fffaf3;
+      --bg-card: #ffffff;
+      --bg-subtle: #fef3e2;
+      --bg-pill: #f5ebe0;
+      --text-main: #231912;
+      --text-muted: #5c4b3f;
+      --accent-primary: #d96b27;
+      --accent-primary-hover: #b85416;
+      --accent-secondary: #2b6cb0;
+      --accent-secondary-hover: #1e4e8c;
+      --heart-active: #d62839;
+      --border-color: #e6d7c3;
+      --focus-ring: #1d4ed8;
+      --shadow-sm: 0 2px 6px rgba(35, 25, 18, 0.06);
+      --shadow-md: 0 10px 25px rgba(35, 25, 18, 0.09);
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-pill: 999px;
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-page: #181411;
+        --bg-card: #241e1a;
+        --bg-subtle: #2f2721;
+        --bg-pill: #382e27;
+        --text-main: #faf4ed;
+        --text-muted: #cbbba9;
+        --accent-primary: #f2853f;
+        --accent-primary-hover: #ff9d5c;
+        --accent-secondary: #63b3ed;
+        --accent-secondary-hover: #90cdf4;
+        --heart-active: #ff5c6c;
+        --border-color: #42362d;
+        --focus-ring: #90cdf4;
+        --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
+        --shadow-md: 0 12px 28px rgba(0, 0, 0, 0.45);
+      }
+    }
+
+    /* =========================================================================
+       BASE RESET & ACCESSIBILITY HELPERS
+       ========================================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-family: var(--font-sans);
+      line-height: 1.55;
+      color: var(--text-main);
+      background-color: var(--bg-page);
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Visible, high-contrast keyboard focus outlines for all interactive controls */
+    :focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 3px;
+    }
+
+    /* Skip link allows keyboard users to jump directly to main controls */
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0.75rem;
+      z-index: 1000;
+      background: var(--accent-primary);
+      color: #ffffff;
+      padding: 0.75rem 1.25rem;
+      border-radius: var(--radius-md);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .skip-link:focus {
+      left: 0.75rem;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* =========================================================================
+       LAYOUT & HEADER
+       ========================================================================= */
+    .app-shell {
+      width: 100%;
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 1.25rem 1rem 2.5rem;
+      flex: 1;
+    }
+
+    @media (min-width: 640px) {
+      .app-shell {
+        padding: 2rem 1.5rem 3rem;
+      }
+    }
+
+    .site-header {
+      text-align: center;
+      margin-bottom: 1.5rem;
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      padding: 0.35rem 0.95rem;
+      border-radius: var(--radius-pill);
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--accent-primary);
+      margin-bottom: 0.65rem;
+    }
+
+    .site-title {
+      margin: 0;
+      font-size: clamp(1.85rem, 5vw, 2.6rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .site-subtitle {
+      margin: 0.5rem auto 0;
+      max-width: 54ch;
+      color: var(--text-muted);
+      font-size: 1.05rem;
+    }
+
+    .privacy-banner {
+      margin: 0.85rem auto 0;
+      padding: 0.55rem 1rem;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      display: inline-block;
+      max-width: 100%;
+    }
+
+    /* =========================================================================
+       PRIMARY ACTION BUTTONS (LARGE & TOUCH-FRIENDLY)
+       ========================================================================= */
+    .primary-actions {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.9rem;
+      margin-bottom: 1.5rem;
+    }
+
+    @media (min-width: 640px) {
+      .primary-actions {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .btn {
+      appearance: none;
+      border: 2px solid transparent;
+      border-radius: var(--radius-lg);
+      font-family: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.65rem;
+      text-align: center;
+      transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      min-height: 52px;
+      padding: 0.85rem 1.25rem;
+      font-size: 1.05rem;
+    }
+
+    .btn:active {
+      transform: scale(0.985);
+    }
+
+    .btn-large-breed {
+      background-color: var(--bg-card);
+      color: var(--text-main);
+      border-color: var(--accent-secondary);
+      box-shadow: var(--shadow-sm);
+      min-height: 64px;
+      font-size: 1.1rem;
+    }
+
+    .btn-large-breed:hover {
+      background-color: var(--bg-subtle);
+      border-color: var(--accent-secondary-hover);
+    }
+
+    .btn-cheer {
+      background-color: var(--accent-primary);
+      color: #ffffff;
+      box-shadow: var(--shadow-md);
+      min-height: 64px;
+      font-size: 1.15rem;
+    }
+
+    .btn-cheer:hover {
+      background-color: var(--accent-primary-hover);
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-subtle);
+      color: var(--text-main);
+      border-color: var(--border-color);
+      min-height: 44px;
+      padding: 0.55rem 1rem;
+      font-size: 0.95rem;
+      border-radius: var(--radius-md);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent-primary);
+    }
+
+    /* =========================================================================
+       SELECTED BREEDS SUMMARY BAR
+       ========================================================================= */
+    .selected-summary-bar {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 0.85rem 1rem;
+      margin-bottom: 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .selected-summary-text {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .selected-summary-text strong {
+      color: var(--text-main);
+    }
+
+    /* =========================================================================
+       GREETING & DOG PHOTO DISPLAY CARD
+       ========================================================================= */
+    .dog-stage {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      box-shadow: var(--shadow-md);
+      margin-bottom: 2rem;
+    }
+
+    @media (min-width: 640px) {
+      .dog-stage {
+        padding: 1.75rem;
+      }
+    }
+
+    .greeting-box {
+      background-color: var(--bg-subtle);
+      border-left: 5px solid var(--accent-primary);
+      border-radius: var(--radius-md);
+      padding: 1rem 1.15rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .greeting-heading {
+      margin: 0 0 0.25rem;
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .greeting-subtext {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.98rem;
+    }
+
+    /* Status / Loading / Empty / Error Message Box */
+    .status-banner {
+      border-radius: var(--radius-md);
+      padding: 1.5rem 1.25rem;
+      text-align: center;
+      background-color: var(--bg-subtle);
+      border: 1px dashed var(--border-color);
+      color: var(--text-main);
+    }
+
+    .status-banner[hidden] {
+      display: none;
+    }
+
+    .spinner {
+      width: 38px;
+      height: 38px;
+      border: 4px solid var(--border-color);
+      border-top-color: var(--accent-primary);
+      border-radius: 50%;
+      margin: 0 auto 0.85rem;
+      animation: spin 0.85s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Dog Photo Frame & Heart Button */
+    .photo-card {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .photo-card[hidden] {
+      display: none;
+    }
+
+    .photo-frame {
+      position: relative;
+      width: 100%;
+      background-color: var(--bg-subtle);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 260px;
+      max-height: 520px;
+    }
+
+    .photo-frame img {
+      width: 100%;
+      max-height: 520px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .photo-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.85rem;
+    }
+
+    .breed-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      background-color: var(--bg-pill);
+      color: var(--text-main);
+      padding: 0.45rem 0.95rem;
+      border-radius: var(--radius-pill);
+      font-weight: 700;
+      font-size: 1rem;
+      text-transform: capitalize;
+    }
+
+    .btn-heart {
+      background-color: var(--bg-card);
+      color: var(--text-main);
+      border: 2px solid var(--border-color);
+      border-radius: var(--radius-pill);
+      padding: 0.65rem 1.25rem;
+      min-height: 48px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .btn-heart:hover {
+      border-color: var(--heart-active);
+    }
+
+    .btn-heart[aria-pressed="true"] {
+      background-color: rgba(214, 40, 57, 0.12);
+      border-color: var(--heart-active);
+      color: var(--heart-active);
+    }
+
+    .heart-icon {
+      font-size: 1.35rem;
+      line-height: 1;
+    }
+
+    /* =========================================================================
+       FAVORITES GALLERY SECTION
+       ========================================================================= */
+    .favorites-section {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    @media (min-width: 640px) {
+      .favorites-section {
+        padding: 1.75rem;
+      }
+    }
+
+    .section-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 800;
+    }
+
+    .favorites-count-badge {
+      background-color: var(--bg-pill);
+      padding: 0.25rem 0.75rem;
+      border-radius: var(--radius-pill);
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .favorites-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 1rem;
+    }
+
+    .fav-item {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .fav-item img {
+      width: 100%;
+      height: 175px;
+      object-fit: cover;
+      display: block;
+      background-color: var(--bg-pill);
+    }
+
+    .fav-item-footer {
+      padding: 0.65rem 0.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-top: auto;
+    }
+
+    .fav-breed-name {
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-transform: capitalize;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .btn-remove-fav {
+      background: transparent;
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      border-radius: var(--radius-md);
+      padding: 0.35rem 0.6rem;
+      min-height: 36px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-remove-fav:hover {
+      border-color: var(--heart-active);
+      color: var(--heart-active);
+    }
+
+    /* =========================================================================
+       BREED PICKER DIALOG / MODAL
+       ========================================================================= */
+    dialog.breed-dialog {
+      width: min(94vw, 620px);
+      max-height: 86vh;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      background-color: var(--bg-card);
+      color: var(--text-main);
+      padding: 0;
+      box-shadow: var(--shadow-md);
+    }
+
+    dialog.breed-dialog::backdrop {
+      background: rgba(18, 13, 10, 0.65);
+      backdrop-filter: blur(2px);
+    }
+
+    .dialog-inner {
+      display: flex;
+      flex-direction: column;
+      max-height: 86vh;
+    }
+
+    .dialog-header {
+      padding: 1.15rem 1.25rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .dialog-title {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 800;
+    }
+
+    .dialog-controls {
+      padding: 0.9rem 1.25rem;
+      background-color: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 0.7rem 0.95rem;
+      border-radius: var(--radius-md);
+      border: 2px solid var(--border-color);
+      background-color: var(--bg-card);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 1rem;
+      min-height: 46px;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent-secondary);
+      outline: none;
+    }
+
+    .dialog-quick-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .dialog-body {
+      padding: 1rem 1.25rem;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .breed-checklist {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.55rem;
+    }
+
+    @media (min-width: 520px) {
+      .breed-checklist {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .breed-option-label {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.65rem 0.8rem;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      background-color: var(--bg-page);
+      cursor: pointer;
+      min-height: 46px;
+      text-transform: capitalize;
+      font-weight: 600;
+      user-select: none;
+    }
+
+    .breed-option-label:hover {
+      border-color: var(--accent-secondary);
+    }
+
+    .breed-option-label input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--accent-primary);
+      flex-shrink: 0;
+    }
+
+    .dialog-footer {
+      padding: 1rem 1.25rem;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 0.75rem;
+      background-color: var(--bg-card);
+    }
+
+    /* =========================================================================
+       FOOTER & ATTRIBUTION
+       ========================================================================= */
+    .site-footer {
+      text-align: center;
+      padding: 1.5rem 1rem 2rem;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      border-top: 1px solid var(--border-color);
+      margin-top: auto;
+    }
+
+    .site-footer a {
+      color: var(--accent-secondary);
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <div class="app-shell">
+    <!-- =======================================================================
+         HEADER: Title, Friendly Subtitle, and One-Line Privacy Statement
+         ======================================================================= -->
+    <header class="site-header">
+      <div class="brand-badge" aria-hidden="true">
+        <span>🐾</span>
+        <span>Best Doggos</span>
+      </div>
+      <h1 class="site-title">Daily Cheer, One Doggo at a Time</h1>
+      <p class="site-subtitle">
+        Pick your favorite dog breeds, press a button whenever you need a smile, and save the pups you love most.
+      </p>
+      <p class="privacy-banner" role="note">
+        <strong>Privacy Note:</strong> This app only asks the Dog API for breed lists and dog photos when you press a button—nothing personal is ever sent.
+      </p>
+    </header>
+
+    <!-- =======================================================================
+         MAIN INTERACTIVE WORKSPACE
+         ======================================================================= -->
+    <main id="main-content">
+      <!-- Primary Action Buttons -->
+      <section aria-label="Doggo controls" class="primary-actions">
+        <button
+          type="button"
+          id="open-breeds-btn"
+          class="btn btn-large-breed"
+          aria-haspopup="dialog"
+        >
+          <span aria-hidden="true">🐶</span>
+          <span>Select Your Favorite Breeds</span>
+        </button>
+
+        <button
+          type="button"
+          id="fetch-doggo-btn"
+          class="btn btn-cheer"
+        >
+          <span aria-hidden="true">✨</span>
+          <span>Cheer Me Up with a Doggo!</span>
+        </button>
+      </section>
+
+      <!-- Current Breed Filter Summary -->
+      <div class="selected-summary-bar" aria-live="polite">
+        <p class="selected-summary-text" id="selected-breeds-summary">
+          Currently showing: <strong>All Dog Breeds</strong>
+        </p>
+        <button
+          type="button"
+          id="clear-breeds-inline-btn"
+          class="btn btn-secondary"
+          hidden
+        >
+          Reset to All Breeds
+        </button>
+      </div>
+
+      <!-- Greeting + Photo Stage -->
+      <section class="dog-stage" aria-labelledby="greeting-heading">
+        <div class="greeting-box" aria-live="polite">
+          <h2 id="greeting-heading" class="greeting-heading">Welcome to Best Doggos!</h2>
+          <p id="greeting-subtext" class="greeting-subtext">
+            Press “Select Your Favorite Breeds” to pick your favorites, or press “Cheer Me Up with a Doggo!” right now for a happy pup.
+          </p>
+        </div>
+
+        <!-- Loading / Empty / Offline Status Box -->
+        <div
+          id="status-banner"
+          class="status-banner"
+          role="status"
+          aria-live="polite"
+        >
+          <div id="loading-spinner" class="spinner" hidden aria-hidden="true"></div>
+          <p id="status-message" style="margin: 0; font-weight: 600;">
+            Ready whenever you are! Press a button above to meet a friendly doggo.
+          </p>
+        </div>
+
+        <!-- Active Dog Photo Display -->
+        <article id="photo-card" class="photo-card" hidden>
+          <div class="photo-frame">
+            <img
+              id="dog-photo"
+              src=""
+              alt="A cheerful dog photo"
+            >
+          </div>
+          <div class="photo-meta-row">
+            <span class="breed-tag">
+              <span aria-hidden="true">🦴</span>
+              <span id="dog-breed-label">Doggo</span>
+            </span>
+
+            <button
+              type="button"
+              id="favorite-toggle-btn"
+              class="btn-heart"
+              aria-pressed="false"
+              aria-label="Save this dog photo to your favorites"
+            >
+              <span id="heart-icon" class="heart-icon" aria-hidden="true">♡</span>
+              <span id="heart-label">Save to Favorites</span>
+            </button>
+          </div>
+        </article>
+      </section>
+
+      <!-- Saved Favorites Gallery (Stored Locally in Browser) -->
+      <section class="favorites-section" aria-labelledby="favorites-heading">
+        <div class="section-header">
+          <h2 id="favorites-heading" class="section-title">My Favorite Doggos</h2>
+          <span id="favorites-count" class="favorites-count-badge" aria-live="polite">0 saved</span>
+        </div>
+
+        <div id="favorites-empty" class="status-banner">
+          <p style="margin: 0;">
+            No favorite doggos saved yet! Tap the heart button (♡) on any pup you love to keep them here on your device.
+          </p>
+        </div>
+
+        <div id="favorites-grid" class="favorites-grid" hidden></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =========================================================================
+       BREED SELECTION MODAL DIALOG
+       ========================================================================= -->
+  <dialog
+    id="breed-dialog"
+    class="breed-dialog"
+    aria-labelledby="breed-dialog-title"
+  >
+    <div class="dialog-inner">
+      <div class="dialog-header">
+        <h2 id="breed-dialog-title" class="dialog-title">Choose Your Favorite Breeds</h2>
+        <button
+          type="button"
+          id="close-dialog-x-btn"
+          class="btn btn-secondary"
+          aria-label="Close breed selection window"
+        >
+          ✕ Close
+        </button>
+      </div>
+
+      <div class="dialog-controls">
+        <label for="breed-search-input" class="sr-only">Search dog breeds</label>
+        <input
+          type="search"
+          id="breed-search-input"
+          class="search-input"
+          placeholder="Type to filter breeds (e.g., golden, corgi, poodle)..."
+          autocomplete="off"
+        >
+        <div class="dialog-quick-actions">
+          <span id="dialog-selection-count" style="font-size: 0.9rem; font-weight: 700;">
+            0 breeds selected
+          </span>
+          <div style="display: flex; gap: 0.5rem;">
+            <button type="button" id="dialog-clear-btn" class="btn btn-secondary">
+              Clear All
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="dialog-body">
+        <div id="dialog-status" class="status-banner" role="status" aria-live="polite" hidden>
+          <div id="dialog-spinner" class="spinner" hidden aria-hidden="true"></div>
+          <p id="dialog-status-text" style="margin: 0; font-weight: 600;"></p>
+        </div>
+
+        <ul id="breed-checklist" class="breed-checklist" role="group" aria-label="Available dog breeds"></ul>
+      </div>
+
+      <div class="dialog-footer">
+        <button type="button" id="dialog-done-btn" class="btn btn-cheer" style="min-height: 48px; font-size: 1rem;">
+          Save Breeds &amp; Meet a Doggo!
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- =========================================================================
+       FOOTER: Required Dog API Attribution Line
+       ========================================================================= -->
+  <footer class="site-footer">
+    <p style="margin: 0;">
+      Dog photos and breed data provided by the
+      <a href="https://dog.ceo/dog-api/" target="_blank" rel="noopener noreferrer">Dog API (dog.ceo)</a>.
+      Your favorites stay private right in your own browser.
+    </p>
+  </footer>
+
+  <!-- =========================================================================
+       APPLICATION JAVASCRIPT
+       ========================================================================= -->
+  <script>
+    "use strict";
+
+    /* =========================================================================
+       TEACHER-EDITABLE CONTENT & CONFIGURATION (APP_CONFIG)
+       Everything customizable—greetings, messages, API base URL, and storage
+       key prefixes—lives right here at the top of the script so you can edit
+       it easily without digging through code.
+       ========================================================================= */
+    const APP_CONFIG = {
+      // Folder name prefix required for every localStorage item
+      storagePrefix: "best-doggos-",
+
+      // Official Dog API endpoint (requests are ONLY ever sent here)
+      apiBaseUrl: "https://dog.ceo/api",
+
+      // Allowed hostnames for dog images returned by the API
+      allowedImageHosts: ["images.dog.ceo"],
+
+      // Friendly time-of-day greetings shown throughout the day
+      greetings: {
+        morning: [
+          "Good morning! Here is a bright-eyed pup to start your day right.",
+          "Rise and shine! A happy doggo stopped by to wish you a wonderful morning.",
+          "Top of the morning! Hope this furry friend puts a big smile on your face."
+        ],
+        afternoon: [
+          "Good afternoon! Taking a quick doggo break is always a great idea.",
+          "Happy afternoon! Here is a cheerful pup to boost your day.",
+          "Hope your afternoon is going great—this good doggo is rooting for you!"
+        ],
+        evening: [
+          "Good evening! Unwind and enjoy a visit from this sweet pup.",
+          "Winding down for the night? Here is a cozy doggo to cheer you up.",
+          "Happy evening! Sending warm tail wags your way."
+        ]
+      },
+
+      // Cheerful sub-messages displayed beneath the main greeting
+      cheerNotes: [
+        "Remember: you are doing pawsitively great today!",
+        "10/10 good doggo who is very happy to see you.",
+        "Sending virtual tail wags and happy barks your way!",
+        "Take a deep breath, smile, and enjoy this furry friend."
+      ],
+
+      // User-facing status, loading, empty, and error messages
+      messages: {
+        loadingDoggo: "Fetching a happy doggo for you... wagging tail in progress!",
+        loadingBreeds: "Fetching the list of dog breeds from Dog API...",
+        noBreedsFound: "No dog breeds matched your search. Try a shorter word or clear your search!",
+        nothingFound: "Hmm, no doggo photos were found for that breed right now. Try picking another breed or pressing the button again!",
+        offlineOrError: "We couldn't reach the Dog API right now. Please check your internet connection and try pressing the button again. (Your saved favorites below still work offline!)",
+        invalidData: "The Dog API sent back an unexpected response. Please try pressing the button again!"
+      }
+    };
+
+    /* =========================================================================
+       STORAGE KEYS (All prefixed with "best-doggos-")
+       ========================================================================= */
+    const STORAGE_KEYS = {
+      selectedBreeds: APP_CONFIG.storagePrefix + "selected-breeds",
+      favorites: APP_CONFIG.storagePrefix + "favorites",
+      cachedBreeds: APP_CONFIG.storagePrefix + "cached-breeds"
+    };
+
+    /* =========================================================================
+       APPLICATION STATE (Held in memory during the session)
+       ========================================================================= */
+    const appState = {
+      allBreeds: [],         // Array of breed identifiers like "retriever/golden"
+      selectedBreeds: [],    // Array of user's chosen favorite breed identifiers
+      favorites: [],         // Array of saved favorite objects: { url, breed, savedAt }
+      currentDog: null,      // Currently displayed dog object: { url, breed }
+      isFetching: false      // Prevents duplicate overlapping API calls
+    };
+
+    /* =========================================================================
+       DOM ELEMENT REFERENCES
+       ========================================================================= */
+    const dom = {
+      openBreedsBtn: document.getElementById("open-breeds-btn"),
+      fetchDoggoBtn: document.getElementById("fetch-doggo-btn"),
+      selectedBreedsSummary: document.getElementById("selected-breeds-summary"),
+      clearBreedsInlineBtn: document.getElementById("clear-breeds-inline-btn"),
+      greetingHeading: document.getElementById("greeting-heading"),
+      greetingSubtext: document.getElementById("greeting-subtext"),
+      statusBanner: document.getElementById("status-banner"),
+      loadingSpinner: document.getElementById("loading-spinner"),
+      statusMessage: document.getElementById("status-message"),
+      photoCard: document.getElementById("photo-card"),
+      dogPhoto: document.getElementById("dog-photo"),
+      dogBreedLabel: document.getElementById("dog-breed-label"),
+      favoriteToggleBtn: document.getElementById("favorite-toggle-btn"),
+      heartIcon: document.getElementById("heart-icon"),
+      heartLabel: document.getElementById("heart-label"),
+      favoritesCount: document.getElementById("favorites-count"),
+      favoritesEmpty: document.getElementById("favorites-empty"),
+      favoritesGrid: document.getElementById("favorites-grid"),
+      breedDialog: document.getElementById("breed-dialog"),
+      closeDialogXBtn: document.getElementById("close-dialog-x-btn"),
+      breedSearchInput: document.getElementById("breed-search-input"),
+      dialogSelectionCount: document.getElementById("dialog-selection-count"),
+      dialogClearBtn: document.getElementById("dialog-clear-btn"),
+      dialogStatus: document.getElementById("dialog-status"),
+      dialogSpinner: document.getElementById("dialog-spinner"),
+      dialogStatusText: document.getElementById("dialog-status-text"),
+      breedChecklist: document.getElementById("breed-checklist"),
+      dialogDoneBtn: document.getElementById("dialog-done-btn")
+    };
+
+    /* =========================================================================
+       SAFE LOCALSTORAGE HELPERS
+       Reads and writes JSON safely in browser localStorage using our required
+       "best-doggos-" prefix, handling private browsing or quota errors cleanly.
+       ========================================================================= */
+    function readStorageArray(key) {
+      try {
+        const raw = window.localStorage.getItem(key);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (error) {
+        return [];
+      }
+    }
+
+    function writeStorageArray(key, arrayValue) {
+      try {
+        window.localStorage.setItem(key, JSON.stringify(arrayValue));
+      } catch (error) {
+        // Ignore storage errors if user has disabled localStorage
+      }
+    }
+
+    /* =========================================================================
+       PLAIN-TEXT & URL SAFETY HELPERS
+       Ensures everything returned by the Dog API is treated strictly as plain
+       text or validated HTTPS image URLs—never injected as raw HTML.
+       ========================================================================= */
+    function formatBreedLabel(breedSlug) {
+      // Converts API breed path like "retriever/golden" into "Golden Retriever"
+      if (typeof breedSlug !== "string" || !breedSlug.trim()) {
+        return "Happy Doggo";
+      }
+      const clean = breedSlug.replace(/[^a-zA-Z0-9/-]/g, "");
+      const parts = clean.split("/").filter(Boolean);
+      if (parts.length === 2) {
+        return parts[1] + " " + parts[0];
+      }
+      return parts[0] || "Happy Doggo";
+    }
+
+    function extractBreedFromImageUrl(imageUrl) {
+      // Extracts the breed name from a Dog API image URL like:
+      // https://images.dog.ceo/breeds/retriever-golden/n02099601_123.jpg
+      try {
+        const parsedUrl = new URL(imageUrl);
+        const segments = parsedUrl.pathname.split("/").filter(Boolean);
+        const breedsIndex = segments.indexOf("breeds");
+        if (breedsIndex !== -1 && segments[breedsIndex + 1]) {
+          const rawFolder = segments[breedsIndex + 1].replace(/[^a-zA-Z0-9-]/g, "");
+          const parts = rawFolder.split("-").filter(Boolean);
+          if (parts.length >= 2) {
+            return parts.slice(1).join(" ") + " " + parts[0];
+          }
+          return parts[0] || "Doggo";
+        }
+      } catch (error) {
+        // Fallback if URL format varies
+      }
+      return "Doggo";
+    }
+
+    function isValidDogImageUrl(candidateUrl) {
+      // Verifies that an image URL is a valid HTTPS link from images.dog.ceo
+      if (typeof candidateUrl !== "string") return false;
+      try {
+        const parsed = new URL(candidateUrl);
+        return (
+          parsed.protocol === "https:" &&
+          APP_CONFIG.allowedImageHosts.includes(parsed.hostname)
+        );
+      } catch (error) {
+        return false;
+      }
+    }
+
+    /* =========================================================================
+       TIME-AWARE FRIENDLY GREETING GENERATOR
+       Chooses a morning, afternoon, or evening greeting from APP_CONFIG based
+       on the user's current local time when they press a button.
+       ========================================================================= */
+    function pickRandomItem(list) {
+      if (!Array.isArray(list) || list.length === 0) return "";
+      const index = Math.floor(Math.random() * list.length);
+      return list[index];
+    }
+
+    function updateFriendlyGreeting() {
+      const hour = new Date().getHours();
+      let timeBucket = "evening";
+      if (hour >= 5 && hour < 12) {
+        timeBucket = "morning";
+      } else if (hour >= 12 && hour < 18) {
+        timeBucket = "afternoon";
+      }
+
+      const greetingText = pickRandomItem(APP_CONFIG.greetings[timeBucket]);
+      const cheerNote = pickRandomItem(APP_CONFIG.cheerNotes);
+
+      // Always set text via textContent so it is treated strictly as plain text
+      dom.greetingHeading.textContent = greetingText;
+      dom.greetingSubtext.textContent = cheerNote;
+    }
+
+    /* =========================================================================
+       UI STATUS & VIEW UPDATERS
+       Controls loading spinners, friendly empty/error messages, breed filter
+       summaries, and the heart favorite button state.
+       ========================================================================= */
+    function showStageStatus(messageText, isLoading) {
+      dom.photoCard.hidden = true;
+      dom.statusBanner.hidden = false;
+      dom.loadingSpinner.hidden = !isLoading;
+      dom.statusMessage.textContent = messageText;
+    }
+
+    function showDogPhotoCard(dogObj) {
+      appState.currentDog = dogObj;
+      dom.statusBanner.hidden = true;
+      dom.loadingSpinner.hidden = true;
+      dom.photoCard.hidden = false;
+
+      const readableBreed = formatBreedLabel(dogObj.breed);
+      dom.dogPhoto.src = dogObj.url;
+      dom.dogPhoto.alt = "A cheerful " + readableBreed + " dog";
+      dom.dogBreedLabel.textContent = readableBreed;
+
+      syncHeartButtonState();
+    }
+
+    function updateSelectedBreedsSummary() {
+      const count = appState.selectedBreeds.length;
+      dom.selectedBreedsSummary.textContent = "";
+
+      const prefixSpan = document.createElement("span");
+      prefixSpan.textContent = "Currently showing: ";
+      dom.selectedBreedsSummary.appendChild(prefixSpan);
+
+      const strongEl = document.createElement("strong");
+      if (count === 0) {
+        strongEl.textContent = "All Dog Breeds";
+        dom.clearBreedsInlineBtn.hidden = true;
+      } else if (count <= 3) {
+        strongEl.textContent = appState.selectedBreeds.map(formatBreedLabel).join(", ");
+        dom.clearBreedsInlineBtn.hidden = false;
+      } else {
+        strongEl.textContent = count + " Selected Favorite Breeds";
+        dom.clearBreedsInlineBtn.hidden = false;
+      }
+      dom.selectedBreedsSummary.appendChild(strongEl);
+    }
+
+    function isUrlFavorited(url) {
+      return appState.favorites.some(function (item) {
+        return item.url === url;
+      });
+    }
+
+    function syncHeartButtonState() {
+      if (!appState.currentDog) return;
+      const saved = isUrlFavorited(appState.currentDog.url);
+      dom.favoriteToggleBtn.setAttribute("aria-pressed", saved ? "true" : "false");
+      dom.heartIcon.textContent = saved ? "♥" : "♡";
+      dom.heartLabel.textContent = saved ? "Saved in Favorites" : "Save to Favorites";
+    }
+
+    /* =========================================================================
+       FAVORITES GALLERY RENDERER
+       Renders all favorite photos saved in localStorage ("best-doggos-favorites")
+       using safe DOM element creation (no innerHTML).
+       ========================================================================= */
+    function renderFavoritesGallery() {
+      const count = appState.favorites.length;
+      dom.favoritesCount.textContent = count + (count === 1 ? " saved" : " saved");
+
+      // Clear existing gallery cards safely
+      while (dom.favoritesGrid.firstChild) {
+        dom.favoritesGrid.removeChild(dom.favoritesGrid.firstChild);
+      }
+
+      if (count === 0) {
+        dom.favoritesEmpty.hidden = false;
+        dom.favoritesGrid.hidden = true;
+        return;
+      }
+
+      dom.favoritesEmpty.hidden = true;
+      dom.favoritesGrid.hidden = false;
+
+      appState.favorites.forEach(function (favItem) {
+        if (!isValidDogImageUrl(favItem.url)) return;
+
+        const card = document.createElement("article");
+        card.className = "fav-item";
+
+        const img = document.createElement("img");
+        img.src = favItem.url;
+        img.alt = "Saved favorite " + formatBreedLabel(favItem.breed);
+        img.loading = "lazy";
+
+        const footer = document.createElement("div");
+        footer.className = "fav-item-footer";
+
+        const breedSpan = document.createElement("span");
+        breedSpan.className = "fav-breed-name";
+        breedSpan.textContent = formatBreedLabel(favItem.breed);
+
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "btn-remove-fav";
+        removeBtn.textContent = "Remove";
+        removeBtn.setAttribute(
+          "aria-label",
+          "Remove " + formatBreedLabel(favItem.breed) + " from favorites"
+        );
+        removeBtn.addEventListener("click", function () {
+          removeFavoriteByUrl(favItem.url);
+        });
+
+        footer.appendChild(breedSpan);
+        footer.appendChild(removeBtn);
+        card.appendChild(img);
+        card.appendChild(footer);
+        dom.favoritesGrid.appendChild(card);
+      });
+    }
+
+    function toggleCurrentDogFavorite() {
+      if (!appState.currentDog) return;
+      const targetUrl = appState.currentDog.url;
+
+      if (isUrlFavorited(targetUrl)) {
+        removeFavoriteByUrl(targetUrl);
+      } else {
+        appState.favorites.unshift({
+          url: targetUrl,
+          breed: appState.currentDog.breed,
+          savedAt: new Date().toISOString()
+        });
+        writeStorageArray(STORAGE_KEYS.favorites, appState.favorites);
+        syncHeartButtonState();
+        renderFavoritesGallery();
+      }
+    }
+
+    function removeFavoriteByUrl(urlToRemove) {
+      appState.favorites = appState.favorites.filter(function (item) {
+        return item.url !== urlToRemove;
+      });
+      writeStorageArray(STORAGE_KEYS.favorites, appState.favorites);
+      syncHeartButtonState();
+      renderFavoritesGallery();
+    }
+
+    /* =========================================================================
+       DOG API NETWORK REQUESTS (Strictly Button-Triggered Only!)
+       Never called on a timer. Sends zero personal data—only requests the
+       public breed list or a random photo for one selected breed.
+       ========================================================================= */
+    async function fetchRandomDogFromApi() {
+      if (appState.isFetching) return;
+      appState.isFetching = true;
+      dom.fetchDoggoBtn.disabled = true;
+
+      updateFriendlyGreeting();
+      showStageStatus(APP_CONFIG.messages.loadingDoggo, true);
+
+      try {
+        // Choose one random breed from the user's selected list, or fetch any random dog
+        let chosenBreed = "";
+        let endpoint = APP_CONFIG.apiBaseUrl + "/breeds/image/random";
+
+        if (appState.selectedBreeds.length > 0) {
+          chosenBreed = pickRandomItem(appState.selectedBreeds);
+          const safeBreedPath = chosenBreed
+            .split("/")
+            .map(function (part) {
+              return encodeURIComponent(part);
+            })
+            .join("/");
+          endpoint = APP_CONFIG.apiBaseUrl + "/breed/" + safeBreedPath + "/images/random";
+        }
+
+        const response = await fetch(endpoint, {
+          method: "GET",
+          headers: { Accept: "application/json" }
+        });
+
+        if (!response.ok) {
+          throw new Error("Network response was not ok");
+        }
+
+        const data = await response.json();
+
+        // Validate response structure and ensure image URL comes from images.dog.ceo
+        if (!data || data.status !== "success" || typeof data.message !== "string") {
+          showStageStatus(APP_CONFIG.messages.nothingFound, false);
+          return;
+        }
+
+        if (!isValidDogImageUrl(data.message)) {
+          showStageStatus(APP_CONFIG.messages.invalidData, false);
+          return;
+        }
+
+        const resolvedBreed = chosenBreed || extractBreedFromImageUrl(data.message);
+        showDogPhotoCard({
+          url: data.message,
+          breed: resolvedBreed
+        });
+      } catch (error) {
+        showStageStatus(APP_CONFIG.messages.offlineOrError, false);
+      } finally {
+        appState.isFetching = false;
+        dom.fetchDoggoBtn.disabled = false;
+      }
+    }
+
+    async function loadBreedListFromApiIfNeeded() {
+      // Reuse breeds already loaded in memory or cached in localStorage first
+      if (appState.allBreeds.length > 0) {
+        renderBreedChecklist(dom.breedSearchInput.value);
+        return;
+      }
+
+      const cached = readStorageArray(STORAGE_KEYS.cachedBreeds);
+      if (cached.length > 0) {
+        appState.allBreeds = cached;
+        renderBreedChecklist(dom.breedSearchInput.value);
+        return;
+      }
+
+      // Fetch the full list of breeds from Dog API when the user clicks the button
+      dom.dialogStatus.hidden = false;
+      dom.dialogSpinner.hidden = false;
+      dom.dialogStatusText.textContent = APP_CONFIG.messages.loadingBreeds;
+
+      try {
+        const response = await fetch(APP_CONFIG.apiBaseUrl + "/breeds/list/all", {
+          method: "GET",
+          headers: { Accept: "application/json" }
+        });
+
+        if (!response.ok) {
+          throw new Error("Failed to fetch breed list");
+        }
+
+        const data = await response.json();
+        if (!data || data.status !== "success" || typeof data.message !== "object" || data.message === null) {
+          throw new Error("Invalid breed list format");
+        }
+
+        // Flatten main breeds and sub-breeds into clean plain-text identifiers
+        const flattenedBreeds = [];
+        Object.keys(data.message).forEach(function (mainBreed) {
+          const cleanMain = String(mainBreed).replace(/[^a-zA-Z0-9-]/g, "");
+          if (!cleanMain) return;
+
+          const subBreeds = data.message[mainBreed];
+          if (Array.isArray(subBreeds) && subBreeds.length > 0) {
+            subBreeds.forEach(function (sub) {
+              const cleanSub = String(sub).replace(/[^a-zA-Z0-9-]/g, "");
+              if (cleanSub) {
+                flattenedBreeds.push(cleanMain + "/" + cleanSub);
+              }
+            });
+          } else {
+            flattenedBreeds.push(cleanMain);
+          }
+        });
+
+        flattenedBreeds.sort(function (a, b) {
+          return formatBreedLabel(a).localeCompare(formatBreedLabel(b));
+        });
+
+        appState.allBreeds = flattenedBreeds;
+        writeStorageArray(STORAGE_KEYS.cachedBreeds, flattenedBreeds);
+        dom.dialogStatus.hidden = true;
+        dom.dialogSpinner.hidden = true;
+        renderBreedChecklist(dom.breedSearchInput.value);
+      } catch (error) {
+        dom.dialogSpinner.hidden = true;
+        dom.dialogStatus.hidden = false;
+        dom.dialogStatusText.textContent = APP_CONFIG.messages.offlineOrError;
+      }
+    }
+
+    /* =========================================================================
+       BREED SELECTION DIALOG LOGIC
+       Allows users to search, check/uncheck multiple favorite breeds, save
+       their choices to localStorage ("best-doggos-selected-breeds"), and fetch
+       a matching doggo immediately.
+       ========================================================================= */
+    function updateDialogSelectionCount() {
+      const count = appState.selectedBreeds.length;
+      dom.dialogSelectionCount.textContent =
+        count === 0
+          ? "0 breeds selected (will show all breeds)"
+          : count + (count === 1 ? " breed selected" : " breeds selected");
+    }
+
+    function renderBreedChecklist(searchFilterText) {
+      const query = String(searchFilterText || "").trim().toLowerCase();
+
+      while (dom.breedChecklist.firstChild) {
+        dom.breedChecklist.removeChild(dom.breedChecklist.firstChild);
+      }
+
+      if (appState.allBreeds.length === 0) {
+        return;
+      }
+
+      const matchingBreeds = appState.allBreeds.filter(function (breedSlug) {
+        const readable = formatBreedLabel(breedSlug).toLowerCase();
+        return readable.includes(query) || breedSlug.toLowerCase().includes(query);
+      });
+
+      if (matchingBreeds.length === 0) {
+        dom.dialogStatus.hidden = false;
+        dom.dialogSpinner.hidden = true;
+        dom.dialogStatusText.textContent = APP_CONFIG.messages.noBreedsFound;
+        return;
+      }
+
+      dom.dialogStatus.hidden = true;
+
+      matchingBreeds.forEach(function (breedSlug) {
+        const listItem = document.createElement("li");
+
+        const label = document.createElement("label");
+        label.className = "breed-option-label";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.value = breedSlug;
+        checkbox.checked = appState.selectedBreeds.includes(breedSlug);
+
+        checkbox.addEventListener("change", function () {
+          if (checkbox.checked) {
+            if (!appState.selectedBreeds.includes(breedSlug)) {
+              appState.selectedBreeds.push(breedSlug);
+            }
+          } else {
+            appState.selectedBreeds = appState.selectedBreeds.filter(function (b) {
+              return b !== breedSlug;
+            });
+          }
+          writeStorageArray(STORAGE_KEYS.selectedBreeds, appState.selectedBreeds);
+          updateDialogSelectionCount();
+          updateSelectedBreedsSummary();
+        });
+
+        const textSpan = document.createElement("span");
+        textSpan.textContent = formatBreedLabel(breedSlug);
+
+        label.appendChild(checkbox);
+        label.appendChild(textSpan);
+        listItem.appendChild(label);
+        dom.breedChecklist.appendChild(listItem);
+      });
+    }
+
+    function openBreedDialog() {
+      dom.breedSearchInput.value = "";
+      updateDialogSelectionCount();
+
+      if (typeof dom.breedDialog.showModal === "function") {
+        dom.breedDialog.showModal();
+      } else {
+        dom.breedDialog.setAttribute("open", "open");
+      }
+
+      loadBreedListFromApiIfNeeded();
+      dom.breedSearchInput.focus();
+    }
+
+    function closeBreedDialog() {
+      if (typeof dom.breedDialog.close === "function" && dom.breedDialog.open) {
+        dom.breedDialog.close();
+      } else {
+        dom.breedDialog.removeAttribute("open");
+      }
+      dom.openBreedsBtn.focus();
+    }
+
+    /* =========================================================================
+       EVENT LISTENERS & APP INITIALIZATION
+       ========================================================================= */
+    function initApp() {
+      // Load saved user preferences and favorites from localStorage
+      appState.selectedBreeds = readStorageArray(STORAGE_KEYS.selectedBreeds);
+      appState.favorites = readStorageArray(STORAGE_KEYS.favorites);
+      appState.allBreeds = readStorageArray(STORAGE_KEYS.cachedBreeds);
+
+      // Set initial time-aware greeting without making any unprompted API call
+      updateFriendlyGreeting();
+      updateSelectedBreedsSummary();
+      renderFavoritesGallery();
+
+      // Button: Open favorite breeds modal
+      dom.openBreedsBtn.addEventListener("click", openBreedDialog);
+
+      // Button: Fetch a random doggo on user click
+      dom.fetchDoggoBtn.addEventListener("click", fetchRandomDogFromApi);
+
+      // Button: Toggle favorite heart on current dog photo
+      dom.favoriteToggleBtn.addEventListener("click", toggleCurrentDogFavorite);
+
+      // Button: Inline reset to all breeds
+      dom.clearBreedsInlineBtn.addEventListener("click", function () {
+        appState.selectedBreeds = [];
+        writeStorageArray(STORAGE_KEYS.selectedBreeds, []);
+        updateSelectedBreedsSummary();
+      });
+
+      // Image error handler if a dog photo fails to load
+      dom.dogPhoto.addEventListener("error", function () {
+        showStageStatus(APP_CONFIG.messages.nothingFound, false);
+      });
+
+      // Modal controls
+      dom.closeDialogXBtn.addEventListener("click", closeBreedDialog);
+
+      dom.breedDialog.addEventListener("click", function (event) {
+        // Close dialog if user clicks on the backdrop outside the dialog box
+        if (event.target === dom.breedDialog) {
+          closeBreedDialog();
+        }
+      });
+
+      dom.breedSearchInput.addEventListener("input", function () {
+        renderBreedChecklist(dom.breedSearchInput.value);
+      });
+
+      dom.dialogClearBtn.addEventListener("click", function () {
+        appState.selectedBreeds = [];
+        writeStorageArray(STORAGE_KEYS.selectedBreeds, []);
+        updateDialogSelectionCount();
+        updateSelectedBreedsSummary();
+        renderBreedChecklist(dom.breedSearchInput.value);
+      });
+
+      dom.dialogDoneBtn.addEventListener("click", function () {
+        closeBreedDialog();
+        fetchRandomDogFromApi();
+      });
+    }
+
+    // Start the app once the DOM is ready
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>
