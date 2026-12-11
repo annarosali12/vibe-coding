@@ -2,12 +2,15 @@
 <!--
   ==============================================================================
   PROJECT: Best Doggos (Folder: best-doggos)
-  VERSION: v1.0 - Initial build
+  VERSION:
+    // v1.0 - Initial build
+    // v1.1 - Added scheduled dog photo delivery button and interval options
   DESCRIPTION:
     A cheerful, accessible, mobile-first single-file web application that lifts
     spirits with random dog photos from the Dog API (https://dog.ceo/dog-api).
     Users choose their favorite breeds, fetch random dog photos on button press
-    alongside time-aware friendly greetings, and save favorite photos locally.
+    (or opt in to automatic scheduled deliveries multiple times a day), enjoy
+    time-aware friendly greetings, and save favorite photos locally.
 
   EXTERNAL LIBRARIES USED:
     None (0 external libraries, 0 external CDNs).
@@ -204,6 +207,9 @@
       .primary-actions {
         grid-template-columns: 1fr 1fr;
       }
+      .primary-actions .btn-schedule-trigger {
+        grid-column: 1 / -1;
+      }
     }
 
     .btn {
@@ -254,6 +260,26 @@
       background-color: var(--accent-primary-hover);
     }
 
+    .btn-schedule-trigger {
+      background-color: var(--bg-card);
+      color: var(--text-main);
+      border-color: var(--border-color);
+      box-shadow: var(--shadow-sm);
+      min-height: 56px;
+      font-size: 1.05rem;
+    }
+
+    .btn-schedule-trigger:hover {
+      background-color: var(--bg-subtle);
+      border-color: var(--accent-primary);
+    }
+
+    .btn-schedule-trigger[data-active="true"] {
+      background-color: var(--bg-subtle);
+      border-color: var(--accent-primary);
+      color: var(--accent-primary);
+    }
+
     .btn-secondary {
       background-color: var(--bg-subtle);
       color: var(--text-main);
@@ -292,6 +318,32 @@
     }
 
     .selected-summary-text strong {
+      color: var(--text-main);
+    }
+
+    /* Active Auto-Send Schedule Status Banner */
+    .schedule-status-bar {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--accent-primary);
+      border-radius: var(--radius-md);
+      padding: 0.85rem 1rem;
+      margin-bottom: 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .schedule-status-bar[hidden] {
+      display: none;
+    }
+
+    .schedule-status-text {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 600;
       color: var(--text-main);
     }
 
@@ -665,6 +717,56 @@
       flex-shrink: 0;
     }
 
+    /* Schedule Radio Options inside Auto-Send Dialog */
+    .schedule-options-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .schedule-option-label {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.8rem 1rem;
+      border: 2px solid var(--border-color);
+      border-radius: var(--radius-md);
+      background-color: var(--bg-page);
+      cursor: pointer;
+      min-height: 52px;
+      font-weight: 700;
+      user-select: none;
+    }
+
+    .schedule-option-label:hover {
+      border-color: var(--accent-primary);
+    }
+
+    .schedule-option-label input[type="radio"] {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--accent-primary);
+      flex-shrink: 0;
+    }
+
+    .schedule-option-desc {
+      display: block;
+      font-size: 0.86rem;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .notify-toggle-box {
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
     .dialog-footer {
       padding: 1rem 1.25rem;
       border-top: 1px solid var(--border-color);
@@ -707,10 +809,10 @@
       </div>
       <h1 class="site-title">Daily Cheer, One Doggo at a Time</h1>
       <p class="site-subtitle">
-        Pick your favorite dog breeds, press a button whenever you need a smile, and save the pups you love most.
+        Pick your favorite dog breeds, press a button whenever you need a smile, or set up automatic doggo check-ins throughout the day.
       </p>
       <p class="privacy-banner" role="note">
-        <strong>Privacy Note:</strong> This app only asks the Dog API for breed lists and dog photos when you press a button—nothing personal is ever sent.
+        <strong>Privacy Note:</strong> This app only asks the Dog API for breed lists and dog photos when you press a button (or only if you explicitly turn on Auto-Send)—nothing personal is ever sent.
       </p>
     </header>
 
@@ -738,7 +840,32 @@
           <span aria-hidden="true">✨</span>
           <span>Cheer Me Up with a Doggo!</span>
         </button>
+
+        <button
+          type="button"
+          id="open-schedule-btn"
+          class="btn btn-schedule-trigger"
+          aria-haspopup="dialog"
+          data-active="false"
+        >
+          <span aria-hidden="true">⏰</span>
+          <span id="schedule-btn-label">Auto-Send Dogs: Off</span>
+        </button>
       </section>
+
+      <!-- Active Scheduled Delivery Status Bar -->
+      <div id="schedule-status-bar" class="schedule-status-bar" aria-live="polite" hidden>
+        <p class="schedule-status-text" id="schedule-countdown-text">
+          Sending a fresh doggo automatically!
+        </p>
+        <button
+          type="button"
+          id="turn-off-schedule-btn"
+          class="btn btn-secondary"
+        >
+          Turn Off Auto-Send
+        </button>
+      </div>
 
       <!-- Current Breed Filter Summary -->
       <div class="selected-summary-bar" aria-live="polite">
@@ -859,6 +986,9 @@
             0 breeds selected
           </span>
           <div style="display: flex; gap: 0.5rem;">
+            <button type="button" id="dialog-select-all-btn" class="btn btn-secondary">
+              Select All Shown
+            </button>
             <button type="button" id="dialog-clear-btn" class="btn btn-secondary">
               Clear All
             </button>
@@ -884,6 +1014,60 @@
   </dialog>
 
   <!-- =========================================================================
+       SCHEDULED AUTO-SEND MODAL DIALOG
+       ========================================================================= -->
+  <dialog
+    id="schedule-dialog"
+    class="breed-dialog"
+    aria-labelledby="schedule-dialog-title"
+  >
+    <div class="dialog-inner">
+      <div class="dialog-header">
+        <h2 id="schedule-dialog-title" class="dialog-title">Auto-Send Dog Photos</h2>
+        <button
+          type="button"
+          id="close-schedule-x-btn"
+          class="btn btn-secondary"
+          aria-label="Close auto-send schedule window"
+        >
+          ✕ Close
+        </button>
+      </div>
+
+      <div class="dialog-body">
+        <p style="margin-top: 0; color: var(--text-muted);">
+          Want cheerful doggo visits throughout the day? Choose how often you would like a fresh pup sent to your screen while this tab is open. Default is <strong>Off</strong> until you opt in.
+        </p>
+
+        <div
+          id="schedule-options-list"
+          class="schedule-options-list"
+          role="radiogroup"
+          aria-label="Dog photo automatic delivery frequency"
+        ></div>
+
+        <div class="notify-toggle-box">
+          <div>
+            <strong style="display: block; font-size: 0.95rem;">Desktop / Phone Alerts (Optional)</strong>
+            <span id="notify-status-text" class="schedule-option-desc">
+              Get a gentle browser notification when a scheduled doggo arrives.
+            </span>
+          </div>
+          <button type="button" id="enable-notifications-btn" class="btn btn-secondary">
+            Enable Alerts
+          </button>
+        </div>
+      </div>
+
+      <div class="dialog-footer">
+        <button type="button" id="save-schedule-btn" class="btn btn-cheer" style="min-height: 48px; font-size: 1rem;">
+          Save Schedule
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- =========================================================================
        FOOTER: Required Dog API Attribution Line
        ========================================================================= -->
   <footer class="site-footer">
@@ -902,9 +1086,9 @@
 
     /* =========================================================================
        TEACHER-EDITABLE CONTENT & CONFIGURATION (APP_CONFIG)
-       Everything customizable—greetings, messages, API base URL, and storage
-       key prefixes—lives right here at the top of the script so you can edit
-       it easily without digging through code.
+       Everything customizable—greetings, messages, delivery schedule options,
+       API base URL, and storage key prefixes—lives right here at the top of
+       the script so you can edit it easily without digging through code.
        ========================================================================= */
     const APP_CONFIG = {
       // Folder name prefix required for every localStorage item
@@ -915,6 +1099,40 @@
 
       // Allowed hostnames for dog images returned by the API
       allowedImageHosts: ["images.dog.ceo"],
+
+      // Scheduled delivery options (minutes: 0 means Off / Manual button press only)
+      deliveryIntervals: [
+        {
+          minutes: 0,
+          label: "Off (Manual button press only)",
+          shortLabel: "Off",
+          description: "Only fetch a dog photo when you press a button."
+        },
+        {
+          minutes: 30,
+          label: "Every 30 minutes",
+          shortLabel: "Every 30 mins",
+          description: "Sends a fresh doggo every half hour."
+        },
+        {
+          minutes: 60,
+          label: "Every 1 hour",
+          shortLabel: "Every 1 hour",
+          description: "Sends a cheerful pup once an hour."
+        },
+        {
+          minutes: 120,
+          label: "Every 2 hours",
+          shortLabel: "Every 2 hours",
+          description: "Sends a friendly doggo every two hours."
+        },
+        {
+          minutes: 240,
+          label: "Every 4 hours",
+          shortLabel: "Every 4 hours",
+          description: "Sends a couple of happy doggos across your day."
+        }
+      ],
 
       // Friendly time-of-day greetings shown throughout the day
       greetings: {
@@ -960,18 +1178,23 @@
     const STORAGE_KEYS = {
       selectedBreeds: APP_CONFIG.storagePrefix + "selected-breeds",
       favorites: APP_CONFIG.storagePrefix + "favorites",
-      cachedBreeds: APP_CONFIG.storagePrefix + "cached-breeds"
+      cachedBreeds: APP_CONFIG.storagePrefix + "cached-breeds",
+      scheduleMinutes: APP_CONFIG.storagePrefix + "schedule-minutes"
     };
 
     /* =========================================================================
        APPLICATION STATE (Held in memory during the session)
        ========================================================================= */
     const appState = {
-      allBreeds: [],         // Array of breed identifiers like "retriever/golden"
-      selectedBreeds: [],    // Array of user's chosen favorite breed identifiers
-      favorites: [],         // Array of saved favorite objects: { url, breed, savedAt }
-      currentDog: null,      // Currently displayed dog object: { url, breed }
-      isFetching: false      // Prevents duplicate overlapping API calls
+      allBreeds: [],          // Array of breed identifiers like "retriever/golden"
+      selectedBreeds: [],     // Array of user's chosen favorite breed identifiers
+      favorites: [],          // Array of saved favorite objects: { url, breed, savedAt }
+      currentDog: null,       // Currently displayed dog object: { url, breed }
+      isFetching: false,      // Prevents duplicate overlapping API calls
+      scheduleMinutes: 0,     // Active auto-send interval in minutes (0 = Off)
+      nextDeliveryAt: null,   // Timestamp (ms) when the next scheduled doggo arrives
+      scheduleTimerId: null,  // setTimeout ID for the next scheduled doggo fetch
+      countdownTimerId: null  // setInterval ID for updating the live countdown display
     };
 
     /* =========================================================================
@@ -980,6 +1203,11 @@
     const dom = {
       openBreedsBtn: document.getElementById("open-breeds-btn"),
       fetchDoggoBtn: document.getElementById("fetch-doggo-btn"),
+      openScheduleBtn: document.getElementById("open-schedule-btn"),
+      scheduleBtnLabel: document.getElementById("schedule-btn-label"),
+      scheduleStatusBar: document.getElementById("schedule-status-bar"),
+      scheduleCountdownText: document.getElementById("schedule-countdown-text"),
+      turnOffScheduleBtn: document.getElementById("turn-off-schedule-btn"),
       selectedBreedsSummary: document.getElementById("selected-breeds-summary"),
       clearBreedsInlineBtn: document.getElementById("clear-breeds-inline-btn"),
       greetingHeading: document.getElementById("greeting-heading"),
@@ -1000,12 +1228,19 @@
       closeDialogXBtn: document.getElementById("close-dialog-x-btn"),
       breedSearchInput: document.getElementById("breed-search-input"),
       dialogSelectionCount: document.getElementById("dialog-selection-count"),
+      dialogSelectAllBtn: document.getElementById("dialog-select-all-btn"),
       dialogClearBtn: document.getElementById("dialog-clear-btn"),
       dialogStatus: document.getElementById("dialog-status"),
       dialogSpinner: document.getElementById("dialog-spinner"),
       dialogStatusText: document.getElementById("dialog-status-text"),
       breedChecklist: document.getElementById("breed-checklist"),
-      dialogDoneBtn: document.getElementById("dialog-done-btn")
+      dialogDoneBtn: document.getElementById("dialog-done-btn"),
+      scheduleDialog: document.getElementById("schedule-dialog"),
+      closeScheduleXBtn: document.getElementById("close-schedule-x-btn"),
+      scheduleOptionsList: document.getElementById("schedule-options-list"),
+      enableNotificationsBtn: document.getElementById("enable-notifications-btn"),
+      notifyStatusText: document.getElementById("notify-status-text"),
+      saveScheduleBtn: document.getElementById("save-schedule-btn")
     };
 
     /* =========================================================================
@@ -1027,6 +1262,25 @@
     function writeStorageArray(key, arrayValue) {
       try {
         window.localStorage.setItem(key, JSON.stringify(arrayValue));
+      } catch (error) {
+        // Ignore storage errors if user has disabled localStorage
+      }
+    }
+
+    function readStorageNumber(key, fallbackValue) {
+      try {
+        const raw = window.localStorage.getItem(key);
+        if (raw === null) return fallbackValue;
+        const parsed = Number(raw);
+        return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallbackValue;
+      } catch (error) {
+        return fallbackValue;
+      }
+    }
+
+    function writeStorageNumber(key, numberValue) {
+      try {
+        window.localStorage.setItem(key, String(numberValue));
       } catch (error) {
         // Ignore storage errors if user has disabled localStorage
       }
@@ -1264,11 +1518,13 @@
     }
 
     /* =========================================================================
-       DOG API NETWORK REQUESTS (Strictly Button-Triggered Only!)
-       Never called on a timer. Sends zero personal data—only requests the
-       public breed list or a random photo for one selected breed.
+       DOG API NETWORK REQUESTS (Button-Triggered or User-Opted Schedule)
+       Never runs unless the user clicks a button or explicitly opts in via
+       the Auto-Send schedule button. Sends zero personal data—only requests
+       the public breed list or a random photo for one selected breed.
        ========================================================================= */
-    async function fetchRandomDogFromApi() {
+    async function fetchRandomDogFromApi(options) {
+      const fetchOptions = options || {};
       if (appState.isFetching) return;
       appState.isFetching = true;
       dom.fetchDoggoBtn.disabled = true;
@@ -1319,6 +1575,11 @@
           url: data.message,
           breed: resolvedBreed
         });
+
+        // If this fetch came from an automatic scheduled check-in, send a browser notification if enabled
+        if (fetchOptions.fromSchedule) {
+          sendDoggoNotification(resolvedBreed);
+        }
       } catch (error) {
         showStageStatus(APP_CONFIG.messages.offlineOrError, false);
       } finally {
@@ -1495,6 +1756,204 @@
     }
 
     /* =========================================================================
+       SCHEDULED AUTO-SEND DELIVERY LOGIC
+       Lets the user explicitly opt in to receiving automatic dog photos at
+       chosen intervals (e.g., every 30 minutes, every 1 hour, every 2 hours).
+       Saves their preference under "best-doggos-schedule-minutes" and shows a
+       live countdown banner until the next doggo arrives.
+       ========================================================================= */
+    function getScheduleOptionByMinutes(minutes) {
+      const found = APP_CONFIG.deliveryIntervals.find(function (opt) {
+        return opt.minutes === minutes;
+      });
+      return found || APP_CONFIG.deliveryIntervals[0];
+    }
+
+    function formatRemainingCountdown(millisecondsRemaining) {
+      const totalSeconds = Math.max(0, Math.ceil(millisecondsRemaining / 1000));
+      const hours = Math.floor(totalSeconds / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+
+      const paddedMins = String(minutes).padStart(2, "0");
+      const paddedSecs = String(seconds).padStart(2, "0");
+
+      if (hours > 0) {
+        return hours + ":" + paddedMins + ":" + paddedSecs;
+      }
+      return paddedMins + ":" + paddedSecs;
+    }
+
+    function updateScheduleUiDisplay() {
+      const activeOption = getScheduleOptionByMinutes(appState.scheduleMinutes);
+      const isEnabled = appState.scheduleMinutes > 0;
+
+      dom.openScheduleBtn.setAttribute("data-active", isEnabled ? "true" : "false");
+      dom.scheduleBtnLabel.textContent = "Auto-Send Dogs: " + activeOption.shortLabel;
+
+      if (!isEnabled || !appState.nextDeliveryAt) {
+        dom.scheduleStatusBar.hidden = true;
+        return;
+      }
+
+      dom.scheduleStatusBar.hidden = false;
+      const msLeft = Math.max(0, appState.nextDeliveryAt - Date.now());
+      const countdownString = formatRemainingCountdown(msLeft);
+      dom.scheduleCountdownText.textContent =
+        "Sending a fresh doggo " +
+        activeOption.label.toLowerCase() +
+        " • Next pup in " +
+        countdownString;
+    }
+
+    function stopScheduledDeliveryTimers() {
+      if (appState.scheduleTimerId !== null) {
+        window.clearTimeout(appState.scheduleTimerId);
+        appState.scheduleTimerId = null;
+      }
+      if (appState.countdownTimerId !== null) {
+        window.clearInterval(appState.countdownTimerId);
+        appState.countdownTimerId = null;
+      }
+      appState.nextDeliveryAt = null;
+    }
+
+    function startScheduledDeliveryCycle(minutes, fetchImmediately) {
+      stopScheduledDeliveryTimers();
+
+      const validOption = getScheduleOptionByMinutes(minutes);
+      appState.scheduleMinutes = validOption.minutes;
+      writeStorageNumber(STORAGE_KEYS.scheduleMinutes, appState.scheduleMinutes);
+
+      if (appState.scheduleMinutes <= 0) {
+        updateScheduleUiDisplay();
+        return;
+      }
+
+      const intervalMs = appState.scheduleMinutes * 60 * 1000;
+      appState.nextDeliveryAt = Date.now() + intervalMs;
+      updateScheduleUiDisplay();
+
+      if (fetchImmediately) {
+        fetchRandomDogFromApi({ fromSchedule: false });
+      }
+
+      // Update the visible countdown every second while active
+      appState.countdownTimerId = window.setInterval(function () {
+        updateScheduleUiDisplay();
+      }, 1000);
+
+      // Schedule the next automatic dog photo delivery
+      function scheduleNextTick() {
+        appState.nextDeliveryAt = Date.now() + intervalMs;
+        updateScheduleUiDisplay();
+
+        appState.scheduleTimerId = window.setTimeout(function () {
+          if (appState.scheduleMinutes <= 0) return;
+          fetchRandomDogFromApi({ fromSchedule: true });
+          scheduleNextTick();
+        }, intervalMs);
+      }
+
+      appState.scheduleTimerId = window.setTimeout(function () {
+        if (appState.scheduleMinutes <= 0) return;
+        fetchRandomDogFromApi({ fromSchedule: true });
+        scheduleNextTick();
+      }, intervalMs);
+    }
+
+    function sendDoggoNotification(breedSlug) {
+      if (!("Notification" in window) || window.Notification.permission !== "granted") {
+        return;
+      }
+      try {
+        const readableBreed = formatBreedLabel(breedSlug);
+        new window.Notification("Best Doggos 🐾", {
+          body: "A cheerful " + readableBreed + " just arrived to brighten your day!"
+        });
+      } catch (error) {
+        // Ignore notification errors on restricted browsers
+      }
+    }
+
+    function updateNotificationButtonState() {
+      if (!("Notification" in window)) {
+        dom.enableNotificationsBtn.disabled = true;
+        dom.enableNotificationsBtn.textContent = "Not Supported";
+        dom.notifyStatusText.textContent =
+          "Browser alerts are not supported on this device, so new pups will appear right on this page.";
+        return;
+      }
+
+      if (window.Notification.permission === "granted") {
+        dom.enableNotificationsBtn.disabled = true;
+        dom.enableNotificationsBtn.textContent = "Alerts Enabled ✓";
+        dom.notifyStatusText.textContent =
+          "You will receive a gentle alert whenever an auto-sent doggo arrives.";
+      } else if (window.Notification.permission === "denied") {
+        dom.enableNotificationsBtn.disabled = true;
+        dom.enableNotificationsBtn.textContent = "Alerts Blocked";
+        dom.notifyStatusText.textContent =
+          "Browser alerts are blocked in your browser settings, so new pups will appear right on this page.";
+      } else {
+        dom.enableNotificationsBtn.disabled = false;
+        dom.enableNotificationsBtn.textContent = "Enable Alerts";
+      }
+    }
+
+    function renderScheduleOptionsInDialog() {
+      while (dom.scheduleOptionsList.firstChild) {
+        dom.scheduleOptionsList.removeChild(dom.scheduleOptionsList.firstChild);
+      }
+
+      APP_CONFIG.deliveryIntervals.forEach(function (option) {
+        const label = document.createElement("label");
+        label.className = "schedule-option-label";
+
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "best-doggos-schedule-choice";
+        radio.value = String(option.minutes);
+        radio.checked = appState.scheduleMinutes === option.minutes;
+
+        const textWrapper = document.createElement("div");
+
+        const titleSpan = document.createElement("span");
+        titleSpan.textContent = option.label;
+
+        const descSpan = document.createElement("span");
+        descSpan.className = "schedule-option-desc";
+        descSpan.textContent = option.description;
+
+        textWrapper.appendChild(titleSpan);
+        textWrapper.appendChild(descSpan);
+        label.appendChild(radio);
+        label.appendChild(textWrapper);
+        dom.scheduleOptionsList.appendChild(label);
+      });
+    }
+
+    function openScheduleDialog() {
+      renderScheduleOptionsInDialog();
+      updateNotificationButtonState();
+
+      if (typeof dom.scheduleDialog.showModal === "function") {
+        dom.scheduleDialog.showModal();
+      } else {
+        dom.scheduleDialog.setAttribute("open", "open");
+      }
+    }
+
+    function closeScheduleDialog() {
+      if (typeof dom.scheduleDialog.close === "function" && dom.scheduleDialog.open) {
+        dom.scheduleDialog.close();
+      } else {
+        dom.scheduleDialog.removeAttribute("open");
+      }
+      dom.openScheduleBtn.focus();
+    }
+
+    /* =========================================================================
        EVENT LISTENERS & APP INITIALIZATION
        ========================================================================= */
     function initApp() {
@@ -1503,16 +1962,38 @@
       appState.favorites = readStorageArray(STORAGE_KEYS.favorites);
       appState.allBreeds = readStorageArray(STORAGE_KEYS.cachedBreeds);
 
+      // Restore user's saved schedule setting if they previously opted in
+      const savedScheduleMinutes = readStorageNumber(STORAGE_KEYS.scheduleMinutes, 0);
+      const validSavedOption = getScheduleOptionByMinutes(savedScheduleMinutes);
+      appState.scheduleMinutes = validSavedOption.minutes;
+
       // Set initial time-aware greeting without making any unprompted API call
       updateFriendlyGreeting();
       updateSelectedBreedsSummary();
       renderFavoritesGallery();
 
+      // Resume countdown timer only if user previously opted in to a schedule
+      if (appState.scheduleMinutes > 0) {
+        startScheduledDeliveryCycle(appState.scheduleMinutes, false);
+      } else {
+        updateScheduleUiDisplay();
+      }
+
       // Button: Open favorite breeds modal
       dom.openBreedsBtn.addEventListener("click", openBreedDialog);
 
       // Button: Fetch a random doggo on user click
-      dom.fetchDoggoBtn.addEventListener("click", fetchRandomDogFromApi);
+      dom.fetchDoggoBtn.addEventListener("click", function () {
+        fetchRandomDogFromApi({ fromSchedule: false });
+      });
+
+      // Button: Open Auto-Send schedule modal
+      dom.openScheduleBtn.addEventListener("click", openScheduleDialog);
+
+      // Button: Turn off active schedule directly from the status bar
+      dom.turnOffScheduleBtn.addEventListener("click", function () {
+        startScheduledDeliveryCycle(0, false);
+      });
 
       // Button: Toggle favorite heart on current dog photo
       dom.favoriteToggleBtn.addEventListener("click", toggleCurrentDogFavorite);
@@ -1529,7 +2010,7 @@
         showStageStatus(APP_CONFIG.messages.nothingFound, false);
       });
 
-      // Modal controls
+      // Breed Modal controls
       dom.closeDialogXBtn.addEventListener("click", closeBreedDialog);
 
       dom.breedDialog.addEventListener("click", function (event) {
@@ -1543,6 +2024,22 @@
         renderBreedChecklist(dom.breedSearchInput.value);
       });
 
+      dom.dialogSelectAllBtn.addEventListener("click", function () {
+        const query = String(dom.breedSearchInput.value || "").trim().toLowerCase();
+        appState.allBreeds.forEach(function (breedSlug) {
+          const readable = formatBreedLabel(breedSlug).toLowerCase();
+          if (readable.includes(query) || breedSlug.toLowerCase().includes(query)) {
+            if (!appState.selectedBreeds.includes(breedSlug)) {
+              appState.selectedBreeds.push(breedSlug);
+            }
+          }
+        });
+        writeStorageArray(STORAGE_KEYS.selectedBreeds, appState.selectedBreeds);
+        updateDialogSelectionCount();
+        updateSelectedBreedsSummary();
+        renderBreedChecklist(dom.breedSearchInput.value);
+      });
+
       dom.dialogClearBtn.addEventListener("click", function () {
         appState.selectedBreeds = [];
         writeStorageArray(STORAGE_KEYS.selectedBreeds, []);
@@ -1553,7 +2050,35 @@
 
       dom.dialogDoneBtn.addEventListener("click", function () {
         closeBreedDialog();
-        fetchRandomDogFromApi();
+        fetchRandomDogFromApi({ fromSchedule: false });
+      });
+
+      // Schedule Modal controls
+      dom.closeScheduleXBtn.addEventListener("click", closeScheduleDialog);
+
+      dom.scheduleDialog.addEventListener("click", function (event) {
+        if (event.target === dom.scheduleDialog) {
+          closeScheduleDialog();
+        }
+      });
+
+      dom.enableNotificationsBtn.addEventListener("click", function () {
+        if ("Notification" in window) {
+          window.Notification.requestPermission().then(function () {
+            updateNotificationButtonState();
+          });
+        }
+      });
+
+      dom.saveScheduleBtn.addEventListener("click", function () {
+        const checkedRadio = dom.scheduleDialog.querySelector(
+          'input[name="best-doggos-schedule-choice"]:checked'
+        );
+        const chosenMinutes = checkedRadio ? Number(checkedRadio.value) : 0;
+        const wasPreviouslyOff = appState.scheduleMinutes === 0;
+
+        closeScheduleDialog();
+        startScheduledDeliveryCycle(chosenMinutes, chosenMinutes > 0 && wasPreviouslyOff);
       });
     }
 
