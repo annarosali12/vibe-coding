@@ -1,352 +1,501 @@
 <!DOCTYPE html>
+<!-- Version: 1.0.0 | Single-file portfolio | 100% client-side, no external data transmission -->
 <html lang="en">
 <head>
-    <!-- Metadata configuration setting encoding and responsive viewport scaling for mobile devices -->
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Elinor's 1st Birthday Countdown 🐾</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Anna — App Portfolio</title>
+  <style>
+    /* Centralized theme tokens: turquoise, chocolate brown, and cream */
+    :root {
+      --bg-cream: #faf5ec;
+      --surface-card: #fffdf9;
+      --ink-brown: #3b2418;
+      --ink-muted: #5e4334;
+      --accent-teal: #0f766e;
+      --accent-teal-dark: #115e59;
+      --accent-teal-soft: #e6f4f1;
+      --border-brown: #d6c3b3;
+      --focus-ring: #0d9488;
+    }
 
-    <style>
-        /* CSS RESET & DESIGN VARIABLES */
-        /* Defines accessible color palettes, fonts, and dimensions optimized for high contrast ratio compliance */
-        :root {
-            --primary-color: #b83250; /* Rich, darkened berry pink ensuring WCAG AAA compliant text contrast */
-            --primary-light: #ff6b8b; /* Softer pink retained for playful decorative accents */
-            --secondary-color: #9e3b54; /* Darkened border color meeting WCAG non-text contrast standards */
-            --background-color: #fff0f5;
-            --card-background: #ffffff;
-            --text-color: #3d2e27; /* High-contrast dark brown for optimal body text readability */
-            --accent-color: #ffd166;
-            --border-radius: 24px;
-            --font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-        }
+    * {
+      box-sizing: border-box;
+    }
 
-        /* Resets margin, padding, and box-sizing for all HTML elements to ensure consistent rendering */
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
+    html {
+      scroll-behavior: smooth;
+    }
 
-        /* Base styles for the entire page body including centering and kitten paw background pattern */
-        body {
-            font-family: var(--font-family);
-            background-color: var(--background-color);
-            color: var(--text-color);
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            padding: 20px;
-            position: relative;
-            overflow-x: hidden;
-            /* Creates a repeating pattern of subtle pink dots reminiscent of kitten paw pads */
-            background-image: radial-gradient(#e8869e 15%, transparent 16%),
-                              radial-gradient(#e8869e 15%, transparent 16%);
-            background-size: 60px 60px;
-            background-position: 0 0, 30px 30px;
-        }
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
 
-        /* MAIN CARD CONTAINER */
-        /* Styles the central white card frame containing the countdown elements */
-        main {
-            background: var(--card-background);
-            border: 6px solid var(--secondary-color);
-            border-radius: var(--border-radius);
-            padding: 40px 30px;
-            max-width: 800px;
-            width: 100%;
-            text-align: center;
-            box-shadow: 0 20px 40px rgba(184, 50, 80, 0.15);
-            position: relative;
-            margin-top: 20px;
-        }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-cream);
+      color: var(--ink-brown);
+      line-height: 1.65;
+    }
 
-        /* KITTEN EARS DESIGN */
-        /* Container positioning for the decorative kitten ears attached to the top of the card */
-        .cat-ears {
-            position: absolute;
-            top: -50px;
-            left: 0;
-            right: 0;
-            display: flex;
-            justify-content: space-between;
-            padding: 0 60px;
-            pointer-events: none;
-        }
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      background: var(--ink-brown);
+      color: var(--bg-cream);
+      padding: 0.75rem 1rem;
+      z-index: 1000;
+      text-decoration: none;
+      font-weight: 600;
+    }
 
-        /* Creates the outer triangular ear shapes using CSS borders */
-        .ear {
-            width: 0;
-            height: 0;
-            border-left: 40px solid transparent;
-            border-right: 40px solid transparent;
-            border-bottom: 55px solid var(--secondary-color);
-            position: relative;
-        }
+    .skip-link:focus {
+      left: 0.75rem;
+      top: 0.75rem;
+      outline: 3px solid var(--focus-ring);
+    }
 
-        /* Creates the inner pink triangle of each ear */
-        .ear::after {
-            content: '';
-            position: absolute;
-            top: 15px;
-            left: -22px;
-            width: 0;
-            height: 0;
-            border-left: 22px solid transparent;
-            border-right: 22px solid transparent;
-            border-bottom: 32px solid var(--primary-light);
-        }
+    a:focus-visible,
+    button:focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
 
-        /* HEADER TYPOGRAPHY */
-        /* Styling for the main heading title */
-        h1 {
-            font-size: 2.5rem;
-            color: var(--primary-color);
-            margin-bottom: 10px;
-        }
+    header.site-header {
+      background-color: var(--ink-brown);
+      color: var(--bg-cream);
+      padding: 2rem 1.25rem;
+      border-bottom: 5px solid var(--accent-teal);
+    }
 
-        /* Styling for the subtitle date text below the heading */
-        .subtitle {
-            font-size: 1.25rem;
-            color: var(--text-color);
-            margin-bottom: 30px;
-            font-weight: 500;
-        }
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+    }
 
-        /* COUNTDOWN GRID DISPLAY */
-        /* Responsive CSS grid layout holding the four timer boxes */
-        .countdown-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 15px;
-            margin-bottom: 30px;
-        }
+    header h1 {
+      margin: 0 0 0.35rem;
+      font-size: clamp(1.8rem, 4vw, 2.5rem);
+      letter-spacing: -0.01em;
+    }
 
-        /* Styles individual countdown boxes with solid white background to maximize numerical contrast ratio */
-        .time-card {
-            background-color: var(--card-background);
-            border: 3px solid var(--secondary-color);
-            border-radius: 16px;
-            padding: 20px 10px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
-        }
+    .tagline {
+      margin: 0 0 1.25rem;
+      color: #e8ddd2;
+      font-size: 1.05rem;
+    }
 
-        /* LARGE NUMBERS DISPLAY */
-        /* Styles the prominent numerical countdown digits with high-contrast color */
-        .number {
-            font-size: 4rem;
-            font-weight: 800;
-            color: var(--primary-color);
-            line-height: 1;
-            font-variant-numeric: tabular-nums;
-            margin-bottom: 8px;
-        }
+    nav.site-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
 
-        /* Styles the labels beneath each number (Days, Hours, Minutes, Seconds) */
-        .label {
-            font-size: 0.95rem;
-            text-transform: uppercase;
-            letter-spacing: 1.5px;
-            font-weight: 700;
-            color: var(--text-color);
-        }
+    nav.site-nav a {
+      color: var(--bg-cream);
+      background-color: rgba(255, 255, 255, 0.1);
+      padding: 0.45rem 0.85rem;
+      border-radius: 999px;
+      text-decoration: none;
+      font-size: 0.95rem;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
 
-        /* CELEBRATION MESSAGE DISPLAY */
-        /* Special text formatting for the final birthday message replacing the timer */
-        .celebration-message {
-            font-size: 2.5rem;
-            font-weight: 800;
-            color: var(--primary-color);
-            padding: 30px 10px;
-            animation: bounce 1s infinite alternate;
-        }
+    nav.site-nav a:hover {
+      background-color: var(--accent-teal);
+      border-color: var(--accent-teal);
+    }
 
-        /* Creates a fun jumping animation for the celebration text when triggered */
-        @keyframes bounce {
-            from { transform: translateY(0); }
-            to { transform: translateY(-10px); }
-        }
+    main {
+      padding: 2rem 1.25rem 3.5rem;
+    }
 
-        /* DECORATIVE PAW FOOTER */
-        /* Styles the row of paw print emojis at the bottom of the card */
-        .decorations {
-            font-size: 1.8rem;
-            margin-top: 10px;
-            user-select: none;
-        }
+    section {
+      margin-bottom: 3rem;
+    }
 
-        /* VISUALLY HIDDEN CLASS FOR ACCESSIBILITY (SCREEN READERS) */
-        /* Hides text visually while keeping it fully readable for assistive technology like screen readers */
-        .sr-only {
-            position: absolute;
-            width: 1px;
-            height: 1px;
-            padding: 0;
-            margin: -1px;
-            overflow: hidden;
-            clip: rect(0, 0, 0, 0);
-            white-space: nowrap;
-            border: 0;
-        }
+    h2 {
+      font-size: 1.65rem;
+      margin: 0 0 1rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 2px solid var(--border-brown);
+      color: var(--ink-brown);
+    }
 
-        /* RESPONSIVE DESIGN FOR SMALLER SCREENS */
-        /* Adjusts layout structure and font sizes automatically for smartphones and small displays */
-        @media (max-width: 650px) {
-            .countdown-grid {
-                grid-template-columns: repeat(2, 1fr);
-                gap: 15px;
-            }
+    .card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-brown);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 2px 6px rgba(59, 36, 24, 0.05);
+    }
 
-            .number {
-                font-size: 3rem;
-            }
+    .case-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
 
-            h1 {
-                font-size: 1.8rem;
-            }
+    .case-header h3 {
+      margin: 0;
+      font-size: 1.35rem;
+      color: var(--accent-teal-dark);
+    }
 
-            .celebration-message {
-                font-size: 1.8rem;
-            }
+    .folder-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.85rem;
+      background: var(--accent-teal-soft);
+      color: var(--accent-teal-dark);
+      padding: 0.2rem 0.6rem;
+      border-radius: 6px;
+      border: 1px solid #b5ddd7;
+    }
 
-            .cat-ears {
-                padding: 0 30px;
-            }
-        }
-    </style>
+    .screenshot-box {
+      margin: 1rem 0 1.25rem;
+      background: #f3ece3;
+      border: 1px dashed var(--border-brown);
+      border-radius: 8px;
+      padding: 0.85rem;
+    }
+
+    .screenshot-box img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      border-radius: 6px;
+      margin: 0 auto 0.5rem;
+    }
+
+    .screenshot-caption {
+      font-size: 0.9rem;
+      color: var(--ink-muted);
+      margin: 0;
+    }
+
+    dl.story-list {
+      margin: 0;
+    }
+
+    dl.story-list dt {
+      font-weight: 700;
+      color: var(--ink-brown);
+      margin-top: 0.85rem;
+    }
+
+    dl.story-list dd {
+      margin: 0.25rem 0 0;
+      white-space: pre-line;
+    }
+
+    .reflection-block {
+      margin-bottom: 1.5rem;
+    }
+
+    .reflection-block h3 {
+      margin: 0 0 0.4rem;
+      font-size: 1.2rem;
+      color: var(--accent-teal-dark);
+    }
+
+    .reflection-block p {
+      margin: 0;
+      white-space: pre-line;
+    }
+
+    .archive-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.75rem;
+    }
+
+    .archive-list li {
+      background: var(--surface-card);
+      border: 1px solid var(--border-brown);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.92rem;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    button.action-btn {
+      background: var(--accent-teal);
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 0.55rem 1rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button.action-btn:hover {
+      background: var(--accent-teal-dark);
+    }
+
+    .status-live {
+      font-size: 0.92rem;
+      color: var(--ink-muted);
+      min-height: 1.4em;
+    }
+
+    footer.site-footer {
+      background: var(--ink-brown);
+      color: #e8ddd2;
+      text-align: center;
+      padding: 1.5rem 1rem;
+      font-size: 0.92rem;
+    }
+  </style>
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
 
-    <!-- Semantic container element providing accessibility focus and screen reader descriptions -->
-    <main tabindex="0" aria-labelledby="title" aria-describedby="live-status">
-        
-        <!-- Decorative kitten ears component hidden from screen readers to prevent distraction -->
-        <div class="cat-ears" aria-hidden="true">
-            <div class="ear"></div>
-            <div class="ear"></div>
+  <header class="site-header">
+    <div class="wrap">
+      <h1>Anna's App Portfolio</h1>
+      <p class="tagline">Library worker, swimmer, rescue pet mom, and single-file web builder.</p>
+      <nav class="site-nav" aria-label="Primary sections">
+        <a href="#bio">About</a>
+        <a href="#featured-apps">Featured Apps</a>
+        <a href="#reflection">Reflection</a>
+        <a href="#ai-usage">AI Usage</a>
+        <a href="#remaining-projects">Remaining Projects</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" class="wrap">
+    <section id="bio" aria-labelledby="bio-heading">
+      <h2 id="bio-heading">About</h2>
+      <div class="card">
+        <p>
+          I'm Anna—a library worker, avid swimmer, and Mom to a rescue dog and rescue kitten.
+          This portfolio shares apps I have built, and my thoughts on what I have learned this semester.
+        </p>
+      </div>
+    </section>
+
+    <section id="featured-apps" aria-labelledby="apps-heading">
+      <h2 id="apps-heading">Featured Apps</h2>
+
+      <article class="card" aria-labelledby="app-best-doggos">
+        <div class="case-header">
+          <h3 id="app-best-doggos">best-doggos</h3>
+          <span class="folder-badge">best-doggos</span>
+        </div>
+        <p>Daily dog photo app.</p>
+        <dl class="story-list">
+          <dt>What broke / initial run</dt>
+          <dd>The option for a user to set up having dog photos sent to them throughout their day got left out the first time the prompt was run. It initially did not show an error message when the laptop ran in airplane mode. Wifi had to be turned completely off for the error to show. The app works well at this point and I have not seen that error since.</dd>
+
+          <dt>What I changed</dt>
+          <dd>I prompted the AI to add a button where the user can request to have a dog photo sent to them multiple times a day, for example, every half an hour, or every hour. Keep everything else the same.</dd>
+        </dl>
+      </article>
+
+      <article class="card" aria-labelledby="app-gourmet-whiskers">
+        <div class="case-header">
+          <h3 id="app-gourmet-whiskers">gourmet sidewalk-whiskers</h3>
+          <span class="folder-badge">gourmet sidewalk-whiskers</span>
+        </div>
+        <p>Gourmet Sidewalk Whiskers has several different kinds of treats and is just a fun game I built for a clicker game assignment. Built with Gemini.</p>
+        <figure class="screenshot-box">
+          <img
+            src="images/gourmet-sidewalk-whiskers.png"
+            alt="a drawing of a person wearing a chef's hat, yellow shirt and black pants standing on a city sidewalk feeding cats"
+          >
+          <figcaption class="screenshot-caption">Screenshot: <code>images/gourmet-sidewalk-whiskers.png</code></figcaption>
+        </figure>
+        <dl class="story-list">
+          <dt>The problem</dt>
+          <dd>Gourmet Sidewalk Whiskers is a game I built for a clicker game assignment we had for class.  Sidewalk Whiskers, the game on which Gourmet Sidewalk Whiskers is modeled, is a game I built for a previous assignment. Gourmet Sidewalk Whiskers has several different kinds of treats and is just supposed to be a fun game. I have a rescue cat, so this was a topic that came to mind when I was thinking about game topics.</dd>
+
+          <dt>How I asked for it</dt>
+          <dd>We had specific things to include in our prompt. I asked for a big button that makes gourmet cat treats: beef, tuna, chicken legs, or cheese. The assignment also called for five helpers from cheap to expensive, with prices that go up with each purchase. It needed to track how many things I have and how many are made, and to pay me for time away, up to eight hours. I copied the code from Sidewalk Whiskers into the AI as a model.</dd>
+
+          <dt>What broke</dt>
+          <dd>The AI truncated the code I had initially pasted in. I noticed when I copied it into a text editor that it was much shorter than the whole index file.  It cut off in the middle of a sentence.  When I tried to run it, there were details missing in the street scene. The main character didn't move; the cats were missing details and moved backwards.</dd>
+
+          <dt>What I changed</dt>
+          <dd>I uploaded the index file of Sidewalk Whiskers into the AI and ran the prompt again.</dd>
+        </dl>
+      </article>
+
+      <article class="card" aria-labelledby="app-habits">
+        <div class="case-header">
+          <h3 id="app-habits">habits</h3>
+          <span class="folder-badge">habits</span>
+        </div>
+        <p>A daily habit tracker that tracks habits across seven days. Built with Gemini.</p>
+        <figure class="screenshot-box">
+          <img
+            src="images/habits.png"
+            alt="a grid showing the week of December 11th, seven days with check marks for each day someone swims, drinks water and eats less sugar"
+          >
+          <figcaption class="screenshot-caption">Screenshot: <code>images/habits.png</code></figcaption>
+        </figure>
+        <dl class="story-list">
+          <dt>The problem</dt>
+          <dd>This was an assignment for class. We were asked to build a habit tracker starting with three of our own habits. I am an avid swimmer. Having an app that tracks swimming, keeps track of hydration and less sugar is a great app for me to have on my phone.</dd>
+
+          <dt>How I asked for it</dt>
+          <dd>We had specific criteria we needed to include in our prompt. I asked the AI to build a habit tracker, starting with three habits across seven days.  Swimming, drinking more water and eating less sugar. Each habit has a button to tick on each day. The buttons are real and work with the keyboard, they tell a screen reader if they are pressed. The app should show a checkmark, not just a color. Include a streak for each habit, the streak is active until midnight. Everything gets saved in localStorage as JSON. Add a button to ‘export my data’ and download everything as a readable .json file. An ‘import a file’ button checks the file carefully, shows what is in it and asks before anything is replaced. A ‘delete button’ asks twice. If the browser won’t let the page save, say so and keep working.</dd>
+
+          <dt>What broke</dt>
+          <dd>Everything ran correctly. I ticked one of the boxes later in the evening as suggested to make sure it didn't count it as part of the next day, and it worked.</dd>
+
+          <dt>What I changed</dt>
+          <dd>I didn't change anything. I just made sure that it worked on my phone.</dd>
+        </dl>
+      </article>
+    </section>
+
+    <section id="reflection" aria-labelledby="reflection-heading">
+      <h2 id="reflection-heading">Reflection</h2>
+      <div class="card">
+        <div class="controls-row">
+          <button
+            type="button"
+            class="action-btn"
+            id="toggle-reflection-btn"
+            aria-pressed="false"
+            aria-controls="reflection-content"
+          >
+            Compact Reflection View
+          </button>
+          <span id="live-status" class="status-live" role="status" aria-live="polite"></span>
         </div>
 
-        <!-- Header section containing the card title and target date information -->
-        <header>
-            <h1 id="title">🐾 Elinor's 1st Birthday Countdown 🐾</h1>
-            <p class="subtitle">Counting down to May 28, 2027 🎂</p>
-        </header>
+        <div id="reflection-content">
+          <div class="reflection-block">
+            <h3>The Beginning</h3>
+            <p>I was pretty much starting from scratch.  I didn’t have any prior coding experience. I had used Canva AI for work, but that was basically it.  The first assignments were a lot to take in and a lot to think about. The parts of a webpage were completely new. It felt like learning another language.</p>
+          </div>
 
-        <!-- Hidden live status region allowing screen readers to hear periodic time updates -->
-        <div id="live-status" class="sr-only" aria-live="polite"></div>
+          <div class="reflection-block">
+            <h3>It Broke. Now What?</h3>
+            <p>I remember a large amount of text on a page disappeared after I tried to add a line of code by copying and pasting it in. I had been very careful with everything and remembered about not pasting the new line at the end, so it was confusing when it stopped working. I went through it and figured out that I was missing a comma. Once I put that in, everything ran the way it was supposed to.
+I have had two apps still connect to the API when my laptop was in airplane mode. I had to turn the wifi off completely to get an error message to show.  This was only when I first ran them. It was an odd error, but both apps work now.</p>
+          </div>
 
-        <!-- Visible countdown grid display containing the four dynamic time units -->
-        <div class="countdown-grid" id="countdown-display" role="region" aria-label="Time remaining countdown timer">
-            
-            <!-- Box display for days -->
-            <div class="time-card">
-                <span class="number" id="days" aria-label="Days">000</span>
-                <span class="label" aria-hidden="true">Days</span>
-            </div>
+          <div class="reflection-block">
+            <h3>The Prompts</h3>
+            <p>I really started from scratch here, it took me quite a long time to write prompts initially. Now I keep my prompts as concise as possible. If there is an error in an app or something I need changed, I ask the AI to fix it and keep everything else the same—for example, "Update the game so that the character can walk around. Keep everything else the same."</p>
+          </div>
 
-            <!-- Box display for hours -->
-            <div class="time-card">
-                <span class="number" id="hours" aria-label="Hours">00</span>
-                <span class="label" aria-hidden="true">Hours</span>
-            </div>
+          <div class="reflection-block">
+            <h3>What I Check Now</h3>
+            <p>I check to make sure my apps run on a phone as well as on a desktop. I send them to a friend so they can try running it, too.  Doing that helped me discover that a game needed a "Start" button on a phone. I was watching the game being played on a phone, and the player had to press "Game Over" just to restart it on their phone.  I asked the AI to add a "Start" button for when the game is being played on a mobile device. Also, if I get an error, I see if someone else gets the same one to rule out if it’s just on my end.</p>
+          </div>
 
-            <!-- Box display for minutes -->
-            <div class="time-card">
-                <span class="number" id="minutes" aria-label="Minutes">00</span>
-                <span class="label" aria-hidden="true">Minutes</span>
-            </div>
+          <div class="reflection-block">
+            <h3>Advice for New Students</h3>
+            <p>Give yourself more time than you think you will need. Test everything you build at least once, both on your phone and desktop.</p>
+          </div>
 
-            <!-- Box display for seconds -->
-            <div class="time-card">
-                <span class="number" id="seconds" aria-label="Seconds">00</span>
-                <span class="label" aria-hidden="true">Seconds</span>
-            </div>
+          <div class="reflection-block">
+            <h3>How My View of AI Has Changed</h3>
+            <p>When I first started this course, I didn’t realize how involved various AI’s are in tasks that we do every day, and we don’t even think about it. Now I am more aware of the different models that are out there and how to choose one for image generation, drafting an email or helping to plan a program for work.</p>
+          </div>
 
+          <div class="reflection-block">
+            <h3>What’s Next</h3>
+            <p>I want to build an app specific to the library field—a tool that makes some of the daily tasks librarians handle easier. One specific task I'd like it to help with is keeping the program calendar updated with changes as events get added or cancelled.</p>
+          </div>
         </div>
+      </div>
+    </section>
 
-        <!-- Decorative paw and fish emoji footer -->
-        <footer class="decorations" aria-hidden="true">
-            🐾 🐟 🐾 🐟 🐾
-        </footer>
+    <section id="ai-usage" aria-labelledby="ai-usage-heading">
+      <h2 id="ai-usage-heading">AI Usage</h2>
+      <div class="card">
+        <p>
+          Gemini was used for the featured apps in this portfolio, but I have used several AIs throughout the semester.
+        </p>
+      </div>
+    </section>
 
-    </main>
+    <section id="remaining-projects" aria-labelledby="remaining-heading">
+      <h2 id="remaining-heading">Remaining Projects</h2>
+      <ul class="archive-list" id="remaining-list"></ul>
+    </section>
+  </main>
 
-    <script>
-        // v1.4 - Further darkened secondary border color to ensure WCAG non-text contrast compliance
+  <footer class="site-footer">
+    <div class="wrap">
+      Anna's Portfolio · All content rendered client-side.
+    </div>
+  </footer>
 
-        // BLOCK 1: TARGET DATE SETUP
-        // Define the target timestamp for Elinor's 1st Birthday: May 28, 2027 at Midnight (in milliseconds).
-        const TARGET_DATE = new Date('May 28, 2027 00:00:00').getTime();
+  <script>
+    // Centralized configuration for remaining archive projects
+    const PORTFOLIO_CONFIG = {
+      remainingProjects: [
+        "my-page",
+        "pictures",
+        "recipe",
+        "pomodoro",
+        "countdown"
+      ]
+    };
 
-        // BLOCK 2: DOM ELEMENT REFERENCES
-        // Grab elements from the HTML page using their IDs so JavaScript can update their contents.
-        const daysElement = document.getElementById('days');
-        const hoursElement = document.getElementById('hours');
-        const minutesElement = document.getElementById('minutes');
-        const secondsElement = document.getElementById('seconds');
-        const liveStatusElement = document.getElementById('live-status');
-        const countdownDisplay = document.getElementById('countdown-display');
+    (function initPortfolio() {
+      const listEl = document.getElementById("remaining-list");
+      const toggleBtn = document.getElementById("toggle-reflection-btn");
+      const reflectionEl = document.getElementById("reflection-content");
+      const statusEl = document.getElementById("live-status");
 
-        // BLOCK 3: HELPER FUNCTION FOR ZERO PADDING
-        // Formats single-digit numbers so they always show with a leading zero (for example, '05' instead of '5').
-        function formatTime(time) {
-            return time < 10 ? `0${time}` : time;
-        }
+      if (listEl) {
+        PORTFOLIO_CONFIG.remainingProjects.forEach((name) => {
+          const li = document.createElement("li");
+          li.textContent = name;
+          listEl.appendChild(li);
+        });
+      }
 
-        // BLOCK 4: MAIN TIMER FUNCTION
-        // Calculates the remaining time between the current moment and the target birthday date.
-        function updateCountdown() {
-            // Get current time stamp in milliseconds
-            const now = new Date().getTime();
-            
-            // Calculate remaining milliseconds until the target birthday date
-            const timeDifference = TARGET_DATE - now;
-
-            // BLOCK 5: CELEBRATION TRIGGER CHECK
-            // Checks if the countdown timer has reached zero or passed.
-            if (timeDifference <= 0) {
-                // Stop the timer from running continuously
-                clearInterval(timerInterval);
-
-                // Completely replace the numbers display with the festive birthday celebration message
-                countdownDisplay.innerHTML = `<div class="celebration-message">🎉 Happy Birthday, Elinor! 🎉</div>`;
-
-                // Update accessibility live region status for screen reader users
-                liveStatusElement.textContent = "Happy Birthday, Elinor! The countdown has reached zero!";
-                return;
-            }
-
-            // BLOCK 6: TIME UNIT CONVERSIONS
-            // Convert the remaining milliseconds into individual standard units: days, hours, minutes, and seconds
-            const days = Math.floor(timeDifference / (1000 * 60 * 60 * 24));
-            const hours = Math.floor((timeDifference % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-            const minutes = Math.floor((timeDifference % (1000 * 60 * 60)) / (1000 * 60));
-            const seconds = Math.floor((timeDifference % (1000 * 60)) / 1000);
-
-            // BLOCK 7: DOM UPDATES
-            // Insert the calculated time values into the visible numbers on the page
-            daysElement.textContent = days;
-            hoursElement.textContent = formatTime(hours);
-            minutesElement.textContent = formatTime(minutes);
-            secondsElement.textContent = formatTime(seconds);
-
-            // Update the hidden text description to keep screen readers updated continuously
-            liveStatusElement.textContent = `${days} days, ${hours} hours, ${minutes} minutes, and ${seconds} seconds remaining until Elinor's birthday.`;
-        }
-
-        // BLOCK 8: TIMER INITIALIZATION
-        // Execute the countdown function immediately when the page loads so there is no 1-second display delay
-        updateCountdown();
-
-        // BLOCK 9: REPEATING INTERVAL TIMER
-        // Set up an automatic loop that runs the updateCountdown function every 1000 milliseconds (1 second)
-        const timerInterval = setInterval(updateCountdown, 1000);
-    </script>
+      if (toggleBtn && reflectionEl) {
+        toggleBtn.addEventListener("click", () => {
+          const isPressed = toggleBtn.getAttribute("aria-pressed") === "true";
+          const nextPressed = !isPressed;
+          toggleBtn.setAttribute("aria-pressed", String(nextPressed));
+          reflectionEl.style.maxHeight = nextPressed ? "22rem" : "none";
+          reflectionEl.style.overflowY = nextPressed ? "auto" : "visible";
+          reflectionEl.style.paddingRight = nextPressed ? "0.5rem" : "0";
+          toggleBtn.textContent = nextPressed ? "Expand Reflection View" : "Compact Reflection View";
+          if (statusEl) {
+            statusEl.textContent = nextPressed
+              ? "Reflection switched to compact scrollable view."
+              : "Reflection expanded to full height.";
+          }
+        });
+      }
+    })();
+  </script>
 </body>
 </html>
